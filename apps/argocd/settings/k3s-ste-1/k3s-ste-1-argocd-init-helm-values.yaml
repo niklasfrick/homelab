@@ -1,0 +1,7 @@
+instance: k3s-ste-1
+
+secrets:
+  githubOauthSecret:
+    # GitHub OAuth app with callback https://argocd.ste.949x.net/api/dex/callback
+    clientIdKey: K3S_STE_1_GITHUB_OIDC_CLIENT_ID
+    clientSecretKey: K3S_STE_1_GITHUB_OIDC_CLIENT_SECRET

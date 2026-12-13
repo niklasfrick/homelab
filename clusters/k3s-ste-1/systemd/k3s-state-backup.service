@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up k3s server state (SQLite, token, TLS) to S3
+Wants=network-online.target
+After=network-online.target k3s.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/k3s-state-backup
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,106 @@
+# k3s-ste-1: single Raspberry Pi 4 (8 GB), Ubuntu 24.04 arm64, k3s.
+# Plan: docs/sites/k3s-ste-1.md
+#
+# global-cilium-helm-values.yaml is written for Talos. This file overrides
+# the Talos-specific parts and swaps BGP for L2 announcements.
+
+# k3s API server. The agent and operator run in the host network namespace
+# and this is a single-server cluster, so loopback reaches the API without
+# depending on the node IP or DNS. Change this to the server name if the
+# cluster ever gets a second node.
+k8sServiceHost: 127.0.0.1
+k8sServicePort: "6443"
+
+# No BGP router at Steg. LB IPs are announced by ARP instead
+# (CiliumL2AnnouncementPolicy from the cilium-config chart).
+bgpControlPlane:
+  enabled: false
+
+l2announcements:
+  enabled: true
+
+# L2 announcements hold one Lease per Service. Raise the client rate limit
+# above the defaults (10/20) as the Cilium docs advise.
+k8sClientRateLimit:
+  qps: 20
+  burst: 40
+
+# The Pi's only NIC. cloud-init's network-config names it eth0.
+# L2 announcements only work on interfaces listed here.
+devices: eth0
+
+# Ubuntu: let Cilium mount its own cgroup2 hierarchy (chart default).
+# The global values point at /sys/fs/cgroup without auto-mount, which is a
+# Talos requirement.
+cgroup:
+  autoMount:
+    enabled: true
+  hostRoot: /run/cilium/cgroupv2
+
+# CNI paths: chart defaults (/opt/cni/bin, /etc/cni/net.d). With
+# `flannel-backend: none` k3s does not set its own CNI dirs, so its
+# containerd uses the standard ones.
+
+# Chart defaults (Cilium 1.20.5). The global list drops SYS_MODULE and
+# SYSLOG because Talos forbids them. On Ubuntu the agent may need to load
+# modules (wireguard, vxlan).
+securityContext:
+  capabilities:
+    ciliumAgent:
+      - CHOWN
+      - KILL
+      - NET_ADMIN
+      - NET_RAW
+      - IPC_LOCK
+      - SYS_MODULE
+      - SYS_ADMIN
+      - SYS_RESOURCE
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+      - SYSLOG
+    cleanCiliumState:
+      - NET_ADMIN
+      - SYS_MODULE
+      - SYS_ADMIN
+      - SYS_RESOURCE
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+operator:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+hubble:
+  relay:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+
+# Gateway API needs Envoy. Known risk: the cilium-envoy image uses tcmalloc,
+# which crashes on Raspberry Pi kernels built with 39-bit virtual addresses
+# (see docs/sites/k3s-ste-1.md, Risks). The runbook checks this on first
+# boot. Fallback 1: set `enabled: false` to run Envoy embedded in the agent
+# pod instead of as the cilium-envoy DaemonSet.
+envoy:
+  # enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi

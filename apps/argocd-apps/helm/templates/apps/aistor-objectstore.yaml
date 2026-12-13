@@ -1,0 +1,47 @@
+{{- $applicationName := "aistor-objectstore" }}
+{{- if hasKey .Values.apps $applicationName }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $applicationName }}
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: infra
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $applicationName }}
+  sources:
+  - chart: aistor-objectstore
+    repoURL: https://helm.min.io/
+    targetRevision: {{ index .Values.apps $applicationName "targetRevision" }}
+    helm:
+      releaseName: aistor-objectstore
+      valueFiles:
+      - $values/apps/aistor/settings/global-{{ $applicationName }}-helm-values.yaml
+      - $values/apps/aistor/settings/{{ .Values.instance }}/{{ .Values.instance }}-{{ $applicationName }}-helm-values.yaml
+  {{- if index .Values.apps $applicationName "configHelmChart" "enabled" }}
+  - repoURL: git@github.com:niklasfrick/homelab.git
+    path: apps/aistor/helm/aistor-config
+    helm:
+      releaseName: aistor-config
+      valueFiles:
+        - $values/apps/aistor/settings/{{ .Values.instance }}/{{ .Values.instance }}-aistor-config-helm-values.yaml
+  {{- end }}
+  - repoURL: git@github.com:niklasfrick/homelab.git
+    ref: values
+  syncPolicy:
+    syncOptions:
+    - CreateNamespace=true
+    # The ObjectStore CRD comes from aistor-operator; retry until it exists.
+    - SkipDryRunOnMissingResource=true
+    automated:
+      selfHeal: true
+      prune: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+{{- end }}

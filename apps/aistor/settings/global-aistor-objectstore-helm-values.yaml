@@ -1,0 +1,17 @@
+# MinIO AIStor object store (chart aistor-objectstore from https://helm.min.io/).
+#
+# Root credentials come from an existing Secret that the instance's
+# aistor-config chart creates from Infisical (ExternalSecret). The Secret
+# holds one key, `config.env`, with `export MINIO_ROOT_USER=...` and
+# `export MINIO_ROOT_PASSWORD=...` lines. The chart creates no Secret itself.
+secrets:
+  name: aistor-root-config
+  existingSecret: true
+  accessKey: ""
+  secretKey: ""
+
+objectStore:
+  configuration:
+    name: aistor-root-config
+  # Operator adds finalizers so deleting the namespace does not delete PVCs.
+  pvcProtection: true

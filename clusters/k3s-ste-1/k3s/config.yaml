@@ -1,0 +1,35 @@
+# k3s server config for k3s-ste-1. Copy to /etc/rancher/k3s/config.yaml
+# before installing k3s (scripts/install-k3s.sh does this).
+# Plan: docs/sites/k3s-ste-1.md#k3s
+#
+# Single server with the default SQLite datastore (no cluster-init, no etcd).
+# Cilium replaces flannel, kube-proxy and the network policy controller.
+
+node-name: k3s-ste-1
+
+# API server certificate also covers the DNS name used from Balzers.
+# The node IP is added automatically.
+tls-san:
+  - k3s-ste-1.ste.949x.net
+
+# Must not overlap any other cluster or LAN (see README.md Quick Reference).
+cluster-cidr: 10.31.0.0/16
+service-cidr: 10.32.0.0/16
+cluster-dns: 10.32.0.10
+
+flannel-backend: none
+disable-network-policy: true
+disable-kube-proxy: true
+disable:
+  - servicelb
+  - traefik
+  - local-storage
+
+write-kubeconfig-mode: "0600"
+secrets-encryption: true
+
+# Keep ~1 GB of the Pi's 8 GB for the OS and k3s itself.
+kubelet-arg:
+  - "system-reserved=cpu=250m,memory=512Mi"
+  - "kube-reserved=cpu=250m,memory=512Mi"
+  - "eviction-hard=memory.available<200Mi,nodefs.available<10%,imagefs.available<10%"

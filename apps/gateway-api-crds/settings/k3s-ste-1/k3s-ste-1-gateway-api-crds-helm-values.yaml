@@ -1,0 +1,8 @@
+channel: standard
+experimentalResources:
+  tlsRoute: true
+  tcpRoute: false
+  udpRoute: false
+  xBackend: false
+  xBackendTrafficPolicy: false
+  xMesh: false

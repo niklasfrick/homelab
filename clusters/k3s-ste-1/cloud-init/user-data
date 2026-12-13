@@ -1,0 +1,75 @@
+#cloud-config
+# cloud-init user-data for k3s-ste-1 (Ubuntu Server 24.04 LTS, Raspberry Pi 4).
+# Copy to the `system-boot` partition of the flashed SSD, replacing the
+# default file. Contains no secrets: only a public SSH key.
+#
+# The SSH key below is the admin's public key (safe to keep in git).
+# The kernel command line (cgroup memory) is edited separately in
+# system-boot/cmdline.txt (runbook P0).
+
+hostname: k3s-ste-1
+fqdn: k3s-ste-1.ste.949x.net
+preserve_hostname: false
+manage_etc_hosts: true
+timezone: Europe/Zurich
+locale: en_US.UTF-8
+
+# Admin user. Key-only SSH, passwordless sudo, no password set.
+users:
+  - name: niklas
+    gecos: niklas admin
+    groups: [adm, sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIveS+0VyQkUC+y/FECgIGPxphMoO+2/Khoy7vR4LzDn"
+
+# Do not create the default `ubuntu` user.
+ssh_pwauth: false
+disable_root: true
+
+package_update: true
+package_upgrade: true
+packages:
+  - nfs-common              # NFS client for csi-driver-nfs
+  - curl
+  - jq
+  - sqlite3                 # k3s state backups (P8)
+  - age                     # encrypts the k3s state backups (P8)
+  - unattended-upgrades
+  - smartmontools           # SMART of the USB SSD (if the bridge passes it through)
+
+write_files:
+  # Kubernetes needs more inotify watches than the Ubuntu default.
+  - path: /etc/sysctl.d/90-k3s.conf
+    content: |
+      fs.inotify.max_user_instances = 1024
+      fs.inotify.max_user_watches = 524288
+  # Journald on the SSD: cap its size.
+  - path: /etc/systemd/journald.conf.d/90-size.conf
+    content: |
+      [Journal]
+      SystemMaxUse=500M
+  # Leave Cilium's routes and ip rules alone. Without this, a
+  # systemd-networkd restart (e.g. during unattended upgrades) deletes them
+  # and pod networking breaks until the Cilium agent restarts.
+  - path: /etc/systemd/networkd.conf.d/90-cilium.conf
+    content: |
+      [Network]
+      ManageForeignRoutingPolicyRules=no
+      ManageForeignRoutes=no
+
+runcmd:
+  # Kubernetes requires swap off. The raspi image has no swap partition, but
+  # remove any swapfile in case one was created.
+  - swapoff -a
+  - sed -i.bak '/\sswap\s/s/^/#/' /etc/fstab
+  - rm -f /swap.img /swapfile
+  - sysctl --system
+
+# Reboot once so package upgrades (kernel) are active.
+power_state:
+  mode: reboot
+  message: "cloud-init done, rebooting"
+  condition: true

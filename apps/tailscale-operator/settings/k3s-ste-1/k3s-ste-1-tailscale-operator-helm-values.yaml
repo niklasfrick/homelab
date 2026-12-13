@@ -1,0 +1,9 @@
+operatorConfig:
+  hostname: "tailscale-operator-k3s-ste-1"
+  # Raspberry Pi 4: keep it small.
+  resources:
+    limits:
+      memory: 128Mi
+    requests:
+      cpu: 10m
+      memory: 64Mi

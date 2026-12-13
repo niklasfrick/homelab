@@ -1,0 +1,6 @@
+apiVersion: v2
+name: aistor-config
+description: Extra resources for the MinIO AIStor object store (root credentials, TLS certificate, S3 LoadBalancer Service, Console route)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

@@ -22,6 +22,17 @@
       "matchPackageNames": ["kubernetes-sigs/gateway-api"],
       "allowedVersions": "<1.7.0",
       "automerge": false
+    },
+    {
+      "description": "k3s-ste-1 (remote Steg site): no automerge for the k3s pin. Check that the Cilium in use supports the Kubernetes minor, then upgrade by hand (docs/sites/k3s-ste-1-runbook.md, Day 2).",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["k3s-io/k3s"],
+      "automerge": false
+    },
+    {
+      "description": "MinIO AIStor charts and images (k3s-ste-1, remote Steg site, auto-synced by Argo CD): review every update, no automerge.",
+      "matchPackageNames": ["aistor-operator", "aistor-objectstore", "quay.io/minio/aistor/**"],
+      "automerge": false
     }
   ],
   "kubernetes": {

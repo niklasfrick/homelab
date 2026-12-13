@@ -1,0 +1,37 @@
+# k3s-ste-1: extra resources for the AIStor object store in namespace
+# aistor-objectstore. See docs/sites/k3s-ste-1.md#s3-conventions.
+objectStoreName: s3
+
+rootCredentials:
+  secretName: aistor-root-config
+  remoteRefs:
+    rootUser: /minio-aistor-s3-ste/K3S_STE_1_ROOT_USER
+    rootPassword: /minio-aistor-s3-ste/K3S_STE_1_ROOT_PASSWORD
+
+certificate:
+  enabled: true
+  hostname: s3.ste.949x.net
+  secretName: s3-ste-949x-net-tls
+
+s3Service:
+  enabled: true
+  name: s3-ste
+  loadBalancerIP: 10.97.10.201
+  lbIpPoolName: internal-lb-ip-pool
+  port: 9000
+  podSelector:
+    homelab.949x.net/s3-endpoint: s3-ste
+  exposeConsole: false
+
+consoleRoute:
+  enabled: true
+  hostname: s3-console.ste.949x.net
+  # Pinned in the aistor-objectstore values (objectStore.services.console.name).
+  serviceName: s3-console
+  servicePort: 9443
+  backendTLS:
+    enabled: true
+    caConfigMapName: kube-root-ca.crt
+    # Verify the SANs of the auto cert in P6 and adjust if needed:
+    #   kubectl -n aistor-objectstore get secret -o name | grep tls
+    hostname: s3-console.aistor-objectstore.svc.cluster.local

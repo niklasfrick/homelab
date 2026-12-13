@@ -1,0 +1,35 @@
+{{- $applicationName := "aistor-operator" }}
+{{- if hasKey .Values.apps $applicationName }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ $applicationName }}
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+  annotations:
+    # Before aistor-objectstore: it ships the ObjectStore CRD.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: infra
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $applicationName }}
+  sources:
+  - chart: aistor-operator
+    repoURL: https://helm.min.io/
+    targetRevision: {{ index .Values.apps $applicationName "targetRevision" }}
+    helm:
+      releaseName: aistor-operator
+      valueFiles:
+      - $values/apps/aistor/settings/global-{{ $applicationName }}-helm-values.yaml
+      - $values/apps/aistor/settings/{{ .Values.instance }}/{{ .Values.instance }}-{{ $applicationName }}-helm-values.yaml
+  - repoURL: git@github.com:niklasfrick/homelab.git
+    ref: values
+  syncPolicy:
+    syncOptions:
+    - CreateNamespace=true
+    - ServerSideApply=true
+    automated:
+      selfHeal: true
+      prune: true
+{{- end }}

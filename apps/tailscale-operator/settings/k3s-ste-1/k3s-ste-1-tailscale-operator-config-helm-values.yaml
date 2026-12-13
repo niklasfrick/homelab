@@ -1,0 +1,12 @@
+instance: k3s-ste-1
+
+tailscaleOperatorSecret:
+  remoteRefKey:
+    clientId: "K3S_STE_1_TS_OPERATOR_CLIENT_ID"
+    clientSecret: "K3S_STE_1_TS_OPERATOR_CLIENT_SECRET"
+
+# Steg advertises its own supernet, so Tailscale reaches it without Balzers.
+subnetRouter:
+  enabled: true
+  advertiseRoutes:
+    - "10.97.0.0/16"

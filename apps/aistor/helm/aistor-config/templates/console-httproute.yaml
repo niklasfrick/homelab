@@ -1,0 +1,39 @@
+{{- if .Values.consoleRoute.enabled }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Values.objectStoreName }}-console
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ .Values.consoleRoute.parentRef.name }}
+      namespace: {{ .Values.consoleRoute.parentRef.namespace }}
+      sectionName: {{ .Values.consoleRoute.parentRef.sectionName }}
+  hostnames:
+    - {{ required "consoleRoute.hostname is required" .Values.consoleRoute.hostname | quote }}
+  rules:
+    - backendRefs:
+        - name: {{ required "consoleRoute.serviceName is required" .Values.consoleRoute.serviceName }}
+          port: {{ .Values.consoleRoute.servicePort }}
+{{- if .Values.consoleRoute.backendTLS.enabled }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: {{ .Values.objectStoreName }}-console
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: ""
+      kind: Service
+      name: {{ .Values.consoleRoute.serviceName }}
+  validation:
+    caCertificateRefs:
+      - group: ""
+        kind: ConfigMap
+        name: {{ .Values.consoleRoute.backendTLS.caConfigMapName }}
+    hostname: {{ required "consoleRoute.backendTLS.hostname is required" .Values.consoleRoute.backendTLS.hostname | quote }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,48 @@
+# k3s-ste-1: single Raspberry Pi 4 at Steg. Lean app set: networking,
+# secrets, certs, GitOps, NFS storage and the AIStor S3 target.
+# Plan: docs/sites/k3s-ste-1.md
+instance: k3s-ste-1
+
+projects:
+  workloads:
+    enabled: false
+
+apps:
+  aistor-objectstore:
+    targetRevision: 1.2.0 # renovate:helm depName=aistor-objectstore registryUrl=https://helm.min.io/
+    configHelmChart:
+      enabled: true
+  aistor-operator:
+    targetRevision: 6.3.1 # renovate:helm depName=aistor-operator registryUrl=https://helm.min.io/
+    configHelmChart:
+      enabled: false
+  argocd:
+    targetRevision: 10.18.3 # renovate:helm depName=argo-cd registryUrl=https://argoproj.github.io/argo-helm
+    configHelmChart:
+      enabled: false
+  cert-manager:
+    targetRevision: v1.21.3 # renovate:helm depName=cert-manager registryUrl=https://charts.jetstack.io
+    # Adds settings/k3s-ste-1/k3s-ste-1-cert-manager-helm-values.yaml (no ServiceMonitor).
+    instanceValues: true
+    configHelmChart:
+      enabled: false
+  cilium:
+    targetRevision: 1.20.5 # renovate:helm depName=cilium registryUrl=https://helm.cilium.io
+    configHelmChart:
+      enabled: true
+  csi-driver-nfs:
+    targetRevision: 4.13.6 # renovate:helm depName=csi-driver-nfs registryUrl=https://raw.githubusercontent.com/kubernetes-csi/csi-driver-nfs/master/charts
+    configHelmChart:
+      enabled: false
+  external-secrets:
+    targetRevision: 2.15.0 # renovate:helm depName=external-secrets registryUrl=https://charts.external-secrets.io
+    configHelmChart:
+      enabled: false
+  gateway-api-crds:
+    targetRevision: HEAD
+    configHelmChart:
+      enabled: false
+  tailscale-operator:
+    targetRevision: 1.104.7 # renovate:helm depName=tailscale-operator registryUrl=https://pkgs.tailscale.com/helmcharts
+    configHelmChart:
+      enabled: true

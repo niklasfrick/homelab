@@ -1,0 +1,26 @@
+{{- if .Values.l2Announcement.enabled }}
+# Answers ARP for LoadBalancer IPs on the node's LAN interface, so no BGP
+# peer is needed. Selects every Service that an LB IP pool of this chart
+# serves (they all carry the `cilium-lb-ip-pool` label).
+# Requires the Cilium agent values `l2announcements.enabled: true`,
+# `kubeProxyReplacement: true` and the interface listed in `devices`.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: {{ .Values.l2Announcement.name }}
+spec:
+  serviceSelector:
+    matchExpressions:
+      - key: cilium-lb-ip-pool
+        operator: Exists
+  {{- with .Values.l2Announcement.nodeSelector }}
+  nodeSelector:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .Values.l2Announcement.interfaces }}
+  interfaces:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  externalIPs: false
+  loadBalancerIPs: true
+{{- end }}

@@ -33,6 +33,7 @@ spec:
   - 'ghcr.io/siderolabs/charts'
   - 'oci://ghcr.io/intel/xpumanager/charts'
   - 'https://piraeus.io/helm-charts/'
+  - 'https://helm.min.io/'
   destinations:
     - namespace: 'alloy'
       server: https://kubernetes.default.svc
@@ -91,6 +92,10 @@ spec:
     - namespace: 'intel-gpu-resource-driver'
       server: https://kubernetes.default.svc
     - namespace: 'intel-xpumd'
+      server: https://kubernetes.default.svc
+    - namespace: 'aistor-operator'
+      server: https://kubernetes.default.svc
+    - namespace: 'aistor-objectstore'
       server: https://kubernetes.default.svc
   clusterResourceWhitelist:
   - group: ''

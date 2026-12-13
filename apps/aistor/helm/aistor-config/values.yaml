@@ -1,0 +1,56 @@
+# Name of the ObjectStore (aistor-objectstore chart: objectStore.name).
+objectStoreName: s3
+
+# Root credentials. Creates the Secret that the aistor-objectstore chart
+# references with `secrets.existingSecret: true` (key `config.env`).
+rootCredentials:
+  secretName: aistor-root-config
+  remoteRefs:
+    rootUser: ""
+    rootPassword: ""
+
+# Let's Encrypt certificate for the public S3 hostname. MinIO serves it by
+# SNI (objectStore.certificates.server in the aistor-objectstore values).
+certificate:
+  enabled: true
+  hostname: ""
+  secretName: ""
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-prod
+
+# LoadBalancer Service for the S3 API, so large uploads go straight to MinIO
+# (no Envoy in the path). MinIO terminates TLS itself.
+s3Service:
+  enabled: true
+  name: s3
+  loadBalancerIP: ""
+  # Cilium LB IPAM pool label. Must match a CiliumLoadBalancerIPPool.
+  lbIpPoolName: internal-lb-ip-pool
+  port: 9000
+  # Labels set on the MinIO pods via objectStore.pools[].labels.
+  podSelector: {}
+  # Also expose the Console (pod port 9443, TLS) on the same IP. Fallback if
+  # the Gateway route below does not work.
+  exposeConsole: false
+  consolePort: 9443
+
+# Console via the Cilium Gateway. The operator's console Service speaks TLS
+# with a cert from the cluster CA, so a BackendTLSPolicy tells Envoy to use
+# TLS to the backend and to trust that CA (ConfigMap kube-root-ca.crt).
+consoleRoute:
+  enabled: true
+  hostname: ""
+  serviceName: ""
+  servicePort: 9443
+  parentRef:
+    name: internal-gateway
+    namespace: kube-system
+    sectionName: https
+  backendTLS:
+    enabled: true
+    caConfigMapName: kube-root-ca.crt
+    # Name to verify on the backend cert. Must be a SAN of the operator's
+    # auto-generated certificate.
+    hostname: ""

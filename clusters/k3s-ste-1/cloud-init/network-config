@@ -1,0 +1,28 @@
+# cloud-init network-config (netplan v2) for k3s-ste-1.
+# Copy to the `system-boot` partition of the flashed SSD, replacing the
+# default file. The subnet 10.97.10.0/24 is decided; the host IPs are
+# proposals to confirm on site: docs/sites/k3s-ste-1.md#network
+#
+# Wrapped in a top-level `network:` key: cloud-init NoCloud accepts that, and
+# the same file is a valid /etc/netplan/*.yaml (runbook P0.12 copies it as-is).
+#
+# No `search:` domain on purpose: the `*.ste.949x.net` wildcard A record plus
+# the pods' ndots:5 would turn every external name (github.com, Infisical,
+# ACME) into github.com.ste.949x.net -> 10.97.10.200. See the plan, Network.
+#
+# The home dry run (runbook P0.10) writes its own DHCP file instead.
+network:
+  version: 2
+  ethernets:
+    eth0:
+      dhcp4: false
+      dhcp6: false
+      addresses:
+        - 10.97.10.101/24
+      routes:
+        - to: default
+          via: 10.97.10.1
+      nameservers:
+        addresses:
+          - 10.97.10.1
+          - 1.1.1.1

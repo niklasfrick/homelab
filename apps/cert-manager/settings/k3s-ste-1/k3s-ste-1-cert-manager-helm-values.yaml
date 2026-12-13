@@ -1,0 +1,5 @@
+# k3s-ste-1 runs no Prometheus Operator, so the ServiceMonitor CRD does not
+# exist. Enabled in argocd-apps via `apps.cert-manager.instanceValues: true`.
+prometheus:
+  servicemonitor:
+    enabled: false

@@ -1,0 +1,16 @@
+# MinIO AIStor operator (chart aistor-operator from https://helm.min.io/).
+# The license is NOT set here. Each instance creates the `minio-license`
+# Secret (key `minio.license`) from Infisical with an ExternalSecret in its
+# instance values; the operator picks it up from its own namespace.
+license: ""
+
+global:
+  operator:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 20m
+        ephemeral-storage: 500Mi
+        memory: 64Mi
+      limits:
+        memory: 256Mi
