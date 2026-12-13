@@ -327,6 +327,7 @@ Plan: [Phase 0](k3s-bal-1.md#phase-0). Repo, TrueNAS, Infisical and UDM only. No
   - Plan: [DGX handling](k3s-bal-1.md#dgx-handling), [OS and distro](k3s-bal-1.md#os-and-distro), [Node roles](k3s-bal-1.md#node-roles)
   - Do: k3s-bal-1 values for:
     - `node-feature-discovery`, `intel-gpu-resource-driver`, `intel-xpumd`, `tailscale-operator`
+      - `tailscale-operator-config` must list `10.97.0.0/16` in `subnetRouter.advertiseRoutes` next to the Balzers routes (see [Tailscale fallback route](k3s-bal-1.md#tailscale-fallback-route-for-steg-1097016)). Do not apply it before P1.13a.
     - `gpu-operator`: move the useful parts of `apps/gpu-operator/settings/spark/`; set `driver.enabled=false`, `toolkit.enabled=false`; tolerate the DGX taint
     - `vllm`: move from `apps/vllm/settings/spark/`; expose an in-cluster Service; tolerate the DGX taint
     - `system-upgrade-controller`: plans for servers, then agents, plus a separate DGX plan
@@ -478,6 +479,20 @@ Plan: [Phase 1](k3s-bal-1.md#phase-1). From P1.9 until P5.5, etcd has 2 members 
     - the user confirms the BGP sessions for ASN 65021 are Established on the UDM
     - Velero's own BSL is Available
     - Grafana shows the new nodes
+
+- [ ] **P1.13a Tailscale fallback route for Steg** `[together]`
+  - Plan: [Tailscale fallback route](k3s-bal-1.md#tailscale-fallback-route-for-steg-1097016)
+  - Precondition: the `k3s-ste-1-local-networks-subnet-router` Connector on k3s-ste-1 is online and advertising `10.97.0.0/16`, so it joined the tailnet first and stays primary. If k3s-bal-1 came up first, Balzers is primary: re-create the Balzers Connector after Steg's is online (reachable but hairpinned until then).
+  - Do:
+    - `[agent]` add `10.97.0.0/16` to the k3s-bal-1 Connector's `subnetRouter.advertiseRoutes` (Balzers routes stay). Never add it to the zendo/omni-local connectors.
+    - `[user]` approve the route in the Tailscale admin console, unless `autoApprovers` covers it.
+    - `[together]` failover test:
+      - Admin console: confirm the Steg connector is primary for `10.97.0.0/16` and the Balzers connector is listed as a fallback.
+      - From an off-LAN laptop on Tailscale only: `curl https://s3.ste.949x.net:9000/minio/health/live` succeeds.
+      - Scale the Steg connector down: `kubectl --context k3s-ste-1 -n tailscale-operator scale statefulset <connector-statefulset> --replicas=0` (find the name with `kubectl --context k3s-ste-1 -n tailscale-operator get sts`).
+      - Within about 15-60 s the admin console shows Balzers as primary, and the NAS `10.97.10.2` or a UniFi IP and the curl above still answer.
+      - Scale the Steg connector back to 1. Expect that primary does not move back automatically while the Balzers connector exists (default active-passive keeps the earlier-joined primary only as long as it is online; whether it returns after re-registration is unverified). If Balzers stays primary, re-create the Balzers Connector.
+  - Done when: the route is approved, the failover test passed and the result is logged, and Steg is primary again.
 
 - [ ] **P1.14 zendo Velero BSL, read-only, on k3s-bal-1** `[agent]`
   - Plan: [Data movement rules](k3s-bal-1.md#data-movement-rules)

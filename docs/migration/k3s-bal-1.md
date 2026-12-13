@@ -164,6 +164,19 @@ Bootstrap order: k3s cluster-init on first server -> kube-vip VIP up (node NotRe
 
 Cilium (+config), gateway-api-crds, cert-manager (Cloudflare DNS-01), external-secrets (new Infisical Universal Auth machine identity, bootstrap secret created manually), external-dns (own `txt-owner-id`, proxied set per HTTPRoute via annotation, not globally), Argo CD (single), TopoLVM, snapshot-controller, Velero, cloudnative-pg + barman-cloud plugin, kube-prometheus-stack, thanos, loki, tempo, grafana, alloy, otel-ebpf, node-feature-discovery, intel-gpu-resource-driver (DRA, Plex), intel-xpumd, gpu-operator, vllm, tailscale-operator, system-upgrade-controller, kured, smartctl exporter, kube-vip.
 
+#### Tailscale fallback route for Steg (10.97.0.0/16)
+
+The Steg site (single-node `k3s-ste-1`) runs its own tailscale-operator Connector `k3s-ste-1-local-networks-subnet-router`, which advertises `10.97.0.0/16`. The k3s-bal-1 tailscale-operator-config values must also advertise the identical prefix `10.97.0.0/16` in `subnetRouter.advertiseRoutes`, alongside the Balzers routes. If the Steg Pi or its connector is down, Steg's LAN (NAS, UniFi) stays reachable through Balzers and the UniFi Site Magic mesh.
+
+- Tailscale fails over only between identical prefixes. Overlapping prefixes of different lengths use longest-prefix match and never fall back.
+- Default active-passive mode makes the connector that joined the tailnet **first** the primary. There is no per-router priority (MagicRoute is beta). Failover takes about 15 s.
+- Do **not** add `10.97.0.0/16` to the old zendo/omni-local connectors. They are older, would become primary and hairpin all Steg traffic via Balzers. Branch `feat/tailscale-route-steg` stays unmerged for this reason.
+- Add the route only on k3s-bal-1, **after** the Steg connector exists, so Steg stays primary. If k3s-bal-1 comes up first, Balzers becomes primary: reachable but hairpinned. Fix by re-creating the Balzers Connector after the Steg one is online.
+- Same caveat if the Steg connector is re-created later (Pi rebuild): Balzers becomes primary until the Balzers Connector is re-created.
+- SNAT is on by default, so the return path via the mesh works.
+- Unverified: whether operator-managed Connectors behave identically for HA.
+- Docs: https://tailscale.com/docs/how-to/set-up-high-availability, https://tailscale.com/docs/features/route-selection
+
 ### Ansible
 
 Location: `clusters/k3s-bal-1/ansible/` (inventory plus roles). Run from the laptop via `just` recipes, consistent with the existing justfile.
@@ -217,6 +230,7 @@ Location: `clusters/k3s-bal-1/ansible/` (inventory plus roles). Run from the lap
 | Observability | Fresh stack, no history migration | History is not worth the effort; old buckets expire by lifecycle |
 | CNPG backups | barman-cloud plugin, new buckets | In-tree barmanObjectStore is being replaced; avoids path collisions |
 | Cilium bootstrap | Ansible helm once, then Argo CD adopts | Cluster needs CNI before Argo CD can run |
+| Steg route fallback | k3s-bal-1 Connector also advertises `10.97.0.0/16` (decided 2026-12-13) | Steg LAN stays reachable via Balzers and Site Magic when the Steg connector is down. Identical prefix is required for failover. Only on k3s-bal-1, never on the older zendo/omni-local connectors (they would become primary and hairpin). See [Tailscale fallback route](#tailscale-fallback-route-for-steg-1097016) |
 
 ---
 
