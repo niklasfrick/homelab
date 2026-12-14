@@ -1,5 +1,20 @@
 bgp:
+  # Renders the CiliumBGPClusterConfig / PeerConfig / Advertisement.
+  # Sites without a BGP router (k3s-ste-1) set this to false and use
+  # l2Announcement instead.
+  enabled: true
   routerIpV4Address: 10.96.10.1
+
+# CiliumL2AnnouncementPolicy (ARP) for LoadBalancer IPs. Off by default so
+# the BGP clusters render unchanged.
+l2Announcement:
+  enabled: false
+  name: l2-announcement-policy
+  # Go regexes for the interfaces to announce on. Empty = all interfaces in
+  # the agent's `devices`.
+  interfaces: []
+  # Optional node selector (matchLabels / matchExpressions).
+  nodeSelector: {}
 
 internalLbIpPool:
   enabled: true

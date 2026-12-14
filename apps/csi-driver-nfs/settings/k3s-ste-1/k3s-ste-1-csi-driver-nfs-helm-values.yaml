@@ -1,0 +1,43 @@
+# k3s-ste-1: Synology DS213+ at Steg (nas.ste.949x.net).
+# Shared folder `k8s-csi-driver-nfs` on volume1, one sub-folder per cluster
+# (created by hand in runbook P2). The NFS rule allows only the node
+# (10.97.10.101), squash "No mapping", "Allow users to access mounted
+# subfolders" on.
+#
+# server is the NAS IP, not nas.ste.949x.net: the name is a public Cloudflare
+# record, and a remote site should still mount its storage when the
+# internet link is down.
+#
+# DS213+ tops out at DSM 6.2 (no DSM 7). Mount with NFSv4.1 if DSM offers it
+# (runbook P2 records the answer). Otherwise switch both classes to
+# `nfsvers=4` (4.0) or, as a last resort, `nfsvers=3`.
+
+storageClasses:
+  - name: nfs-csi-delete
+    parameters:
+      server: 10.97.10.3
+      share: /volume1/k8s-csi-driver-nfs/k3s-ste-1
+      subdir: ${pvc.metadata.namespace}/${pvc.metadata.name}/${pv.metadata.name}
+    reclaimPolicy: Delete
+    volumeBindingMode: Immediate
+    mountOptions:
+      - noatime
+      - nodiratime
+      - hard
+      - rsize=262144
+      - wsize=262144
+      - nfsvers=4.1
+  - name: nfs-csi-retain
+    parameters:
+      server: 10.97.10.3
+      share: /volume1/k8s-csi-driver-nfs/k3s-ste-1
+      subdir: ${pvc.metadata.namespace}/${pvc.metadata.name}/${pv.metadata.name}
+    reclaimPolicy: Retain
+    volumeBindingMode: Immediate
+    mountOptions:
+      - noatime
+      - nodiratime
+      - hard
+      - rsize=262144
+      - wsize=262144
+      - nfsvers=4.1

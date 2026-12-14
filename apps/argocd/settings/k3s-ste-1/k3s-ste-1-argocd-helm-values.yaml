@@ -1,0 +1,9 @@
+# k3s-ste-1: single node. No kube-prometheus-stack on this cluster, so
+# no ServiceMonitors (the CRD does not exist).
+global:
+  domain: argocd.ste.949x.net
+
+server:
+  httproute:
+    hostnames:
+      - argocd.ste.949x.net

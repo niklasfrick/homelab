@@ -1,3 +1,4 @@
+{{- if .Values.bgp.enabled }}
 apiVersion: cilium.io/v2
 kind: CiliumBGPAdvertisement
 metadata:
@@ -21,4 +22,5 @@ spec:
       selector:
         matchLabels:
           cilium-lb-ip-pool: {{ .Values.externalLbIpPool.name }}
+{{- end }}
 {{- end }}

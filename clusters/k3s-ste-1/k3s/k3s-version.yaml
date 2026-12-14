@@ -1,0 +1,6 @@
+# k3s release installed by scripts/install-k3s.sh. Renovate opens PRs for new
+# releases. Before merging a minor bump, check that the Cilium version in
+# apps/argocd-apps/settings/k3s-ste-1/ supports that Kubernetes minor
+# (Cilium 1.20 is tested with Kubernetes 1.33-1.36).
+# Upgrading the node is manual: runbook "Day 2: k3s upgrade".
+k3sVersion: v1.36.7+k3s1 # renovate:github-releases depName=k3s-io/k3s

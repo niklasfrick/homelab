@@ -11,6 +11,7 @@ Lifecycle policies automatically delete objects after a set time period, helping
 ## Files
 
 - `30d-retention-policy.json` - A 31-day retention policy with automatic deletion of old objects and cleanup of expired versions
+- `k3s-ste-1-state-backup-policy.json` - IAM policy for the dedicated k3s-ste-1 state backup user on `s3.bal`: list/get/put on bucket `k3s-ste-1-state-backup`, no delete (see `docs/sites/k3s-ste-1.md`, State backup protection)
 
 ## Applying a Lifecycle Policy
 

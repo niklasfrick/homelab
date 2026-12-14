@@ -43,6 +43,7 @@ GitOps-managed Kubernetes homelab built on **Talos Linux**, **Sidero Omni**, and
 | [Rook Ceph](https://rook.io/)                                               | Distributed storage      | <img src="https://raw.githubusercontent.com/cncf/artwork/main/projects/rook/icon/color/rook-icon-color.png" height="25"/> |
 | [Local Path Provisioner](https://github.com/rancher/local-path-provisioner) | Node-local storage       |                       <img src="https://static.thenounproject.com/png/585904-200.png" height="25"/>                       |
 | [CSI Driver NFS](https://github.com/kubernetes-csi/csi-driver-nfs)          | NFS storage provisioning |                                                                                                                           |
+| [MinIO AIStor](https://min.io/product/aistor-overview)                      | S3 object store (Steg)   |                                                                                                                           |
 
 ### Observability
 
@@ -73,11 +74,12 @@ GitOps-managed Kubernetes homelab built on **Talos Linux**, **Sidero Omni**, and
 
 ## Clusters
 
-| Cluster        | Type                 | Purpose                 | Nodes            |
-| -------------- | -------------------- | ----------------------- | ---------------- |
-| **omni-local** | Talos (Single Node)  | Omni management cluster | 1 CP             |
-| **zendo**      | Talos (Omni-managed) | Production workloads    | 3 CP + 4 Workers |
-| **spark**      | RKE2                 | Edge/experimental       | Variable         |
+| Cluster        | Type                   | Purpose                 | Nodes            |
+| -------------- | ---------------------- | ----------------------- | ---------------- |
+| **omni-local** | Talos (Single Node)    | Omni management cluster | 1 CP             |
+| **zendo**      | Talos (Omni-managed)   | Production workloads    | 3 CP + 4 Workers |
+| **spark**      | RKE2                   | Edge/experimental       | Variable         |
+| **k3s-ste-1**  | k3s (MacBook Pro 2017) | Steg site: S3 target    | 1 server         |
 
 ---
 
@@ -155,8 +157,11 @@ Same as omni-local. ArgoCD syncs cluster-specific values from `apps/*/settings/z
 | ---------- | ------------- | ------------- | ------------ |
 | omni-local | 10.11.0.0/16  | 10.12.0.0/16  | 10.96.10.100 |
 | zendo      | 10.111.0.0/16 | 10.112.0.0/12 | 10.96.10.150 |
+| k3s-ste-1  | 10.31.0.0/16  | 10.32.0.0/16  | — (node 10.97.10.101, L2 LB pool 10.97.10.200-220) |
 
 **Detailed bootstrap instructions**: See [`clusters/omni-local/README.md`](clusters/omni-local/README.md)
+
+**k3s-ste-1 (Steg)**: plan [`docs/sites/k3s-ste-1.md`](docs/sites/k3s-ste-1.md), runbook [`docs/sites/k3s-ste-1-runbook.md`](docs/sites/k3s-ste-1-runbook.md), bootstrap [`clusters/k3s-ste-1/README.md`](clusters/k3s-ste-1/README.md). Apps on k3s-ste-1: argocd, cert-manager, cilium, csi-driver-nfs, external-secrets, gateway-api-crds, aistor-operator, aistor-objectstore and tailscale-operator (own subnet router for 10.97.0.0/16). k3s-bal-1 (planned, branch `migration/k3s-bal-1`) uses 10.21.0.0/16 and 10.22.0.0/16.
 
 ---
 

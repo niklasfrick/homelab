@@ -1,3 +1,4 @@
+{{- if .Values.bgp.enabled }}
 apiVersion: cilium.io/v2
 kind: CiliumBGPClusterConfig
 metadata:
@@ -15,3 +16,4 @@ spec:
           peerAddress: {{ .Values.bgp.routerIpV4Address }}
           peerConfigRef:
             name: "cilium-peer"
+{{- end }}

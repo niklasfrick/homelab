@@ -1,0 +1,53 @@
+# Netplan for k3s-ste-1 at Steg: static address on the USB-C Ethernet adapter.
+# Installed as /etc/netplan/50-k3s-ste-1.yaml (mode 0600) in runbook P0.17,
+# replacing the DHCP variant 50-k3s-ste-1-dhcp.yaml used for the Balzers dry
+# run. Plan: docs/sites/k3s-ste-1.md#network
+#
+# The NIC is a USB-C dock/adapter, renamed to lan0, so the name stays stable
+# no matter which port or dock is used. Cilium (`devices`, L2 announcement
+# policy) and install-k3s.sh rely on lan0. The rename happens when the device
+# appears, so reboot after changes.
+#
+# Matching: by kernel driver, never by interface name.
+# - Do not match on `name:` together with `set-name:`. netplan turns
+#   `name: "enx*"` into `OriginalName=enx*` in the .link file, which udev
+#   compares with the *current* name. After the rename the name is lan0, so
+#   any later `udevadm trigger` (udev/systemd package upgrade, unattended-
+#   upgrades) no longer matches it; the stock 73-usb-net-by-mac.link wins and
+#   renames the NIC back to enx<mac>, dropping the config and the IP. This
+#   happened on 2026-12-14 (runbook session log, P0.14).
+# - `Driver=` is a property of the device, not of its name, so it matches
+#   again on every re-trigger and the name stays lan0.
+# - Drivers: r8152 (Realtek RTL8152/8153/8156, the OWC dock in use),
+#   r8153_ecm (the same chips when bound in ECM mode), ax88179_178a (ASIX).
+#   Not cdc_ncm/cdc_ether: generic class drivers that also bind phone
+#   tethering, LTE modems and the MacBook's own T1/iBridge, so they could
+#   steal lan0.
+# - The MacBook has no built-in Ethernet and Wi-Fi is blacklisted, so this
+#   matches exactly one device as long as one USB NIC is attached. A second
+#   one with the same driver keeps its enx<mac> name (dmesg shows an error).
+# - New dock: check `udevadm info /sys/class/net/enx* | grep ID_NET_DRIVER`.
+#   One of the drivers above: plug in, reboot, done. Another driver: add it
+#   here (both files) first. Never a name glob.
+#
+# No `search:` domain on purpose: the `*.ste.949x.net` wildcard A record plus
+# the pods' ndots:5 would turn every external name (github.com, Infisical,
+# ACME) into github.com.ste.949x.net -> 10.97.10.200. See the plan, Network.
+network:
+  version: 2
+  ethernets:
+    lan0:
+      match:
+        driver: ["r8152", "r8153_ecm", "ax88179_178a"]
+      set-name: lan0
+      dhcp4: false
+      dhcp6: false
+      addresses:
+        - 10.97.10.101/24
+      routes:
+        - to: default
+          via: 10.97.10.1
+      nameservers:
+        addresses:
+          - 10.97.10.1
+          - 1.1.1.1

@@ -1,0 +1,63 @@
+# k3s-ste-1: S3 target for Steg, https://s3.ste.949x.net:9000, region `ste`.
+# Single node, single drive (SNSD) on an NFS volume from the Synology.
+# MinIO only tolerates NFS in this mode. See docs/sites/k3s-ste-1.md.
+objectStore:
+  name: s3
+
+  pools:
+    - servers: 1
+      name: pool-0
+      volumesPerServer: 1
+      # NFS does not enforce the size. Set it to the usable volume size that
+      # runbook P2 measures, so `mc admin info` reports something sensible.
+      size: 1800Gi
+      storageClassName: nfs-csi-retain
+      # Pod label for the S3 LoadBalancer Service in the aistor-config chart.
+      labels:
+        homelab.949x.net/s3-endpoint: s3-ste
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          memory: 2Gi
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containerSecurityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+
+  # TLS: the operator's auto-generated cert (cluster CA) stays on for
+  # in-cluster names. The Let's Encrypt cert for s3.ste.949x.net (from the
+  # aistor-config chart) is added as an extra server cert, and MinIO picks it
+  # by SNI. Runbook P7 verifies this.
+  certificates:
+    disableAutoCert: false
+    server:
+      - name: s3-ste-949x-net-tls
+        type: kubernetes.io/tls
+
+  # Pin the console Service name (CRD spec.services.console.name) so the
+  # HTTPRoute in the aistor-config values (consoleRoute.serviceName) does
+  # not depend on the operator's naming default. Service type stays
+  # ClusterIP (chart default, merged).
+  services:
+    console:
+      name: s3-console
+
+  env:
+    - name: MINIO_SITE_REGION
+      value: ste
+    - name: MINIO_BROWSER_REDIRECT_URL
+      value: https://s3-console.ste.949x.net

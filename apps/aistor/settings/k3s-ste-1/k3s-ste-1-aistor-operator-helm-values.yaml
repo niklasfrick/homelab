@@ -1,0 +1,22 @@
+# k3s-ste-1: AIStor Free license (single node). The license JWT lives in
+# Infisical; this ExternalSecret creates the `minio-license` Secret that the
+# operator reads from its own namespace.
+extraResources:
+  - |
+    apiVersion: external-secrets.io/v1
+    kind: ExternalSecret
+    metadata:
+      name: minio-license
+      namespace: {{ include "aistor.namespace" . }}
+    spec:
+      refreshInterval: 1h
+      secretStoreRef:
+        name: infisical-secret-store
+        kind: ClusterSecretStore
+      target:
+        name: minio-license
+        creationPolicy: Owner
+      data:
+        - secretKey: minio.license
+          remoteRef:
+            key: /minio-aistor-s3-ste/K3S_STE_1_AISTOR_LICENSE

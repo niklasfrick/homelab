@@ -1,0 +1,43 @@
+# Netplan for k3s-ste-1 during the Balzers dry run: DHCP on the USB-C
+# Ethernet adapter. Installed as /etc/netplan/50-k3s-ste-1.yaml (mode 0600)
+# in runbook P0.13 and replaced by the static 50-k3s-ste-1.yaml in P0.17.
+#
+# Same match and name as the static file (the USB NIC by driver, renamed to
+# lan0), so the interface name is lan0 from day one and the dry run tests the
+# same Cilium device config as Steg.
+#
+# Matching: by kernel driver, never by interface name.
+# - Do not match on `name:` together with `set-name:`. netplan turns
+#   `name: "enx*"` into `OriginalName=enx*` in the .link file, which udev
+#   compares with the *current* name. After the rename the name is lan0, so
+#   any later `udevadm trigger` (udev/systemd package upgrade, unattended-
+#   upgrades) no longer matches it; the stock 73-usb-net-by-mac.link wins and
+#   renames the NIC back to enx<mac>, dropping the config and the IP. This
+#   happened on 2026-12-14 (runbook session log, P0.14).
+# - `Driver=` is a property of the device, not of its name, so it matches
+#   again on every re-trigger and the name stays lan0.
+# - Drivers: r8152 (Realtek RTL8152/8153/8156, the OWC dock in use),
+#   r8153_ecm (the same chips when bound in ECM mode), ax88179_178a (ASIX).
+#   Not cdc_ncm/cdc_ether: generic class drivers that also bind phone
+#   tethering, LTE modems and the MacBook's own T1/iBridge, so they could
+#   steal lan0.
+# - The MacBook has no built-in Ethernet and Wi-Fi is blacklisted, so this
+#   matches exactly one device as long as one USB NIC is attached. A second
+#   one with the same driver keeps its enx<mac> name (dmesg shows an error).
+# - New dock: check `udevadm info /sys/class/net/enx* | grep ID_NET_DRIVER`.
+#   One of the drivers above: plug in, reboot, done. Another driver: add it
+#   here (both files) first. Never a name glob.
+#
+# DHCP domains are not used (networkd default, set explicitly here): a search
+# domain from the LAN must not reach the pods, see the plan, Network.
+network:
+  version: 2
+  ethernets:
+    lan0:
+      match:
+        driver: ["r8152", "r8153_ecm", "ax88179_178a"]
+      set-name: lan0
+      dhcp4: true
+      dhcp4-overrides:
+        use-domains: false
+      dhcp6: false

@@ -1,0 +1,30 @@
+{{- if .Values.s3Service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.s3Service.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    cilium-lb-ip-pool: {{ .Values.s3Service.lbIpPoolName }}
+  {{- with .Values.s3Service.loadBalancerIP }}
+  annotations:
+    lbipam.cilium.io/ips: {{ . | quote }}
+  {{- end }}
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  {{- if not .Values.s3Service.podSelector }}{{ fail "s3Service.podSelector is required" }}{{ end }}
+  selector:
+    {{- .Values.s3Service.podSelector | toYaml | nindent 4 }}
+  ports:
+    - name: https-s3
+      port: {{ .Values.s3Service.port }}
+      targetPort: 9000
+      protocol: TCP
+    {{- if .Values.s3Service.exposeConsole }}
+    - name: https-console
+      port: {{ .Values.s3Service.consolePort }}
+      targetPort: 9443
+      protocol: TCP
+    {{- end }}
+{{- end }}

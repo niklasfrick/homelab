@@ -1,0 +1,9 @@
+operatorConfig:
+  hostname: "tailscale-operator-k3s-ste-1"
+  # Lower request than the global 100Mi, limit 128Mi for a little headroom.
+  resources:
+    limits:
+      memory: 128Mi
+    requests:
+      cpu: 10m
+      memory: 64Mi
