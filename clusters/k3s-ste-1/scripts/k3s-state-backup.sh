@@ -6,8 +6,8 @@
 #
 # The archive holds the cluster CA keys, the join token and the
 # secrets-encryption key, so it is encrypted to an age public key before it
-# leaves the Pi. The matching private key is kept offline (plan, Backups);
-# it is never on the Pi and never in the repo.
+# leaves the node. The matching private key is kept offline (plan, Backups);
+# it is never on the node and never in the repo.
 #
 # Needs `mc` (MinIO client), `age` and /etc/k3s-state-backup.env (root, 0600):
 #   S3_ALIAS_URL=https://s3.bal.949x.net:9000
@@ -53,6 +53,6 @@ cp -a "$node_password" "$work/node/password"
 tar -C "$work" -czf - server node | age -r "$AGE_RECIPIENT" -o "$work/$name"
 chmod 0600 "$work/$name"
 
-export MC_HOST_backup="${S3_ALIAS_URL/https:\/\//https://$S3_ACCESS_KEY:$S3_SECRET_KEY@}"
+export MC_HOST_backup="https://${S3_ACCESS_KEY}:${S3_SECRET_KEY}@${S3_ALIAS_URL#https://}"
 mc cp --quiet "$work/$name" "backup/$S3_TARGET/"
 echo "uploaded $name to $S3_TARGET"

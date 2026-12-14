@@ -1,4 +1,4 @@
-# k3s-ste-1: single Raspberry Pi 4 at Steg. Lean app set: networking,
+# k3s-ste-1: single MacBook Pro node at Steg. Lean app set: networking,
 # secrets, certs, GitOps, NFS storage and the AIStor S3 target.
 # Plan: docs/sites/k3s-ste-1.md
 instance: k3s-ste-1

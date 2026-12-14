@@ -9,6 +9,11 @@ node-name: k3s-ste-1
 
 # API server certificate also covers the DNS name used from Balzers.
 # The node IP is added automatically.
+#
+# No node-ip / advertise-address / flannel-iface on purpose: k3s takes the
+# address of the default-route interface (lan0, 10.97.10.101 at Steg), so the
+# same file also works on DHCP during the Balzers dry run. flannel is off
+# (Cilium), so flannel-iface does not apply.
 tls-san:
   - k3s-ste-1.ste.949x.net
 
@@ -28,7 +33,8 @@ disable:
 write-kubeconfig-mode: "0600"
 secrets-encryption: true
 
-# Keep ~1 GB of the Pi's 8 GB for the OS and k3s itself.
+# Keep ~1 GB of the 16 GB for the OS and k3s itself. Sized for the original
+# 8 GB node; could be relaxed on 16 GB, left unchanged for now.
 kubelet-arg:
   - "system-reserved=cpu=250m,memory=512Mi"
   - "kube-reserved=cpu=250m,memory=512Mi"

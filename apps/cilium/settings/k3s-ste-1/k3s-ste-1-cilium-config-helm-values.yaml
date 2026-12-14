@@ -10,7 +10,7 @@ l2Announcement:
   enabled: true
   name: l2-announcement-policy
   interfaces:
-    - ^eth0$
+    - ^lan0$
 
 internalLbIpPool:
   enabled: true

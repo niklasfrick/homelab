@@ -13,8 +13,9 @@ metadata:
 spec:
   type: LoadBalancer
   externalTrafficPolicy: Cluster
+  {{- if not .Values.s3Service.podSelector }}{{ fail "s3Service.podSelector is required" }}{{ end }}
   selector:
-    {{- required "s3Service.podSelector is required" .Values.s3Service.podSelector | toYaml | nindent 4 }}
+    {{- .Values.s3Service.podSelector | toYaml | nindent 4 }}
   ports:
     - name: https-s3
       port: {{ .Values.s3Service.port }}

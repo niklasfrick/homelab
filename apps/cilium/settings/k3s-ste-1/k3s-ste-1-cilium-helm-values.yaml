@@ -1,4 +1,4 @@
-# k3s-ste-1: single Raspberry Pi 4 (8 GB), Ubuntu 24.04 arm64, k3s.
+# k3s-ste-1: single node (MacBook Pro 15" 2017, 16 GB), Ubuntu 26.04 amd64, k3s.
 # Plan: docs/sites/k3s-ste-1.md
 #
 # global-cilium-helm-values.yaml is written for Talos. This file overrides
@@ -25,9 +25,10 @@ k8sClientRateLimit:
   qps: 20
   burst: 40
 
-# The Pi's only NIC. cloud-init's network-config names it eth0.
-# L2 announcements only work on interfaces listed here.
-devices: eth0
+# The node's only NIC: a USB-C Ethernet dock, matched by driver (r8152 etc.) and renamed
+# to lan0 by clusters/k3s-ste-1/netplan/. L2 announcements only work on
+# interfaces listed here.
+devices: lan0
 
 # Ubuntu: let Cilium mount its own cgroup2 hierarchy (chart default).
 # The global values point at /sys/fs/cgroup without auto-mount, which is a
@@ -91,13 +92,8 @@ hubble:
       limits:
         memory: 128Mi
 
-# Gateway API needs Envoy. Known risk: the cilium-envoy image uses tcmalloc,
-# which crashes on Raspberry Pi kernels built with 39-bit virtual addresses
-# (see docs/sites/k3s-ste-1.md, Risks). The runbook checks this on first
-# boot. Fallback 1: set `enabled: false` to run Envoy embedded in the agent
-# pod instead of as the cilium-envoy DaemonSet.
+# Gateway API needs Envoy (cilium-envoy DaemonSet).
 envoy:
-  # enabled: false
   resources:
     requests:
       cpu: 50m

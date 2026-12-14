@@ -4,7 +4,7 @@ Execution layer for the plan [`k3s-ste-1.md`](k3s-ste-1.md). The plan says what 
 
 ## Current position
 
-➡️ **Next: P0.1**
+➡️ **Next: P0.16 (merge the values to `main`, together), then P0.17 (reset the dry run, static Steg netplan, together). P0.4-P0.8 (Infisical identity and S3 secrets, AIStor license, GitHub OAuth, Tailscale OAuth and route, offline project, Cloudflare DNS) are open `[user]` steps that must be done before P5. P0.1-P0.3 are not confirmed either. P0.9-P0.15 done 2026-12-14; k3s + Cilium are still installed on the node (10.96.20.189, UniFi fixed IP) until P0.17.**
 ⏳ **Waiting (deferred steps that are due later):** none
 
 ---
@@ -26,7 +26,7 @@ One step at a time. After a step is ticked and logged, propose the next one and 
 | Owner | Meaning |
 | --- | --- |
 | `agent` | Repo changes, `kubectl` / `helm` / `ssh` runs and checks. Do it, then show the result |
-| `user` | Physical or console work: Pi, SSD, NAS, DSM UI, UniFi, Cloudflare, Infisical, GitHub, SUBNET. Give exact instructions, wait for the user to confirm, then check what you can |
+| `user` | Physical or console work: MacBook, USB stick, NAS, DSM UI, UniFi, Cloudflare, Infisical, GitHub, SUBNET. Give exact instructions, wait for the user to confirm, then check what you can |
 | `together` | A decision or a review. Prepare the options, let the user decide, record the outcome |
 
 ### Confirmation
@@ -53,7 +53,7 @@ A `DECIDE` step fills a gap the plan leaves open: present the options, let the u
 
 `[owner]` after each step title. **Do** lists the actions, **Expect** the result, **If not** the what-if or rollback. ⚠️ marks an irreversible step.
 
-Command conventions: `$PI` is `niklas@k3s-ste-1.ste.949x.net` (from P3 on; the DHCP IP during the home dry run). `KUBECONFIG=~/.kube/k3s-ste-1.yaml`. Repo root is the working directory. The version helper used below:
+Command conventions: `$NODE` is `niklas@k3s-ste-1.ste.949x.net` (from P3 on; `niklas@<dhcp-ip>` during Phase 0 in Balzers). `KUBECONFIG=~/.kube/k3s-ste-1.yaml`. Repo root is the working directory. The version helper used below:
 
 ```bash
 ver() { awk -v app="$1" '$1==app":"{f=1;next} f&&/targetRevision:/{print $2; exit}' \
@@ -62,9 +62,9 @@ ver() { awk -v app="$1" '$1==app":"{f=1;next} f&&/targetRevision:/{print $2; exi
 
 ---
 
-## Phase 0: At home, before travel
+## Phase 0: In Balzers, before travel
 
-Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, Pi preparation and a dry run on the home LAN. Nothing at Steg is touched.
+Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a dry run on the Balzers LAN (DHCP). Nothing at Steg is touched.
 
 - [ ] **P0.1 Review the plan** `[together]`
   - Do: walk the user through the plan's Decisions table, Risks and Out of scope, one block at a time.
@@ -72,8 +72,8 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, Pi preparation and a 
 
 - [ ] **P0.2 DECIDE D1, D3; check OV-10** `[together]` 🔎 OV-10
   - Do:
-    1. D1: decided 2026-12-13 (subnet 10.97.10.0/24, gateway .1, NAS .2, Pi .101, LB pool .200-.220, Gateway .200, S3 .201; see the [network table](k3s-ste-1.md#network)). Only VLAN and DHCP range remain to confirm on site. If an IP changes: edit the plan table, then every file that repeats it (`grep -rn "10.97.10" apps clusters`).
-    2. D3: decided 2026-12-13: admin user `niklas` with the owner's ed25519 key (in `clusters/k3s-ste-1/cloud-init/user-data`).
+    1. D1: decided 2026-12-13 (subnet 10.97.10.0/24, gateway .1, NAS .2, node .101, LB pool .200-.220, Gateway .200, S3 .201; see the [network table](k3s-ste-1.md#network)). Only VLAN and DHCP range remain to confirm on site. If an IP changes: edit the plan table, then every file that repeats it (`grep -rn "10.97.10" apps clusters`).
+    2. D3: decided 2026-12-13: admin user `niklas` with the owner's ed25519 key (imported by the installer in P0.11, ensured by `clusters/k3s-ste-1/scripts/bootstrap-host.sh`).
     3. OV-10: user runs `mc admin user info bal <GLOBAL_RW access key>` (alias for `s3.bal.949x.net`) and reads out the attached policy name only. That is the input for D8.
   - Expect: decisions recorded in the plan; `grep -rn "10.97.10" apps clusters` shows consistent values.
 
@@ -93,7 +93,7 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, Pi preparation and a 
     for i in omni-local zendo; do diff /tmp/aa-$i-main.yaml /tmp/aa-$i.yaml; diff /tmp/cc-$i-main.yaml /tmp/cc-$i.yaml; done
     ```
     Works the same before and after the branch is committed.
-  - Expect: cilium-config identical for omni-local and zendo. argocd-apps differs only in the shared `infra` AppProject (`https://helm.min.io/` and the two aistor namespaces added). k3s-ste-1 renders 8 Applications: aistor-objectstore, aistor-operator, argocd, cert-manager, cilium, csi-driver-nfs, external-secrets, gateway-api-crds.
+  - Expect: cilium-config identical for omni-local and zendo. argocd-apps differs only in the shared `infra` AppProject (`https://helm.min.io/` and the two aistor namespaces added). k3s-ste-1 renders 9 Applications: aistor-objectstore, aistor-operator, argocd, cert-manager, cilium, csi-driver-nfs, external-secrets, gateway-api-crds, tailscale-operator.
   - If not: fix before anything reaches `main`.
 
 - [ ] **P0.4 Infisical machine identity** `[user]`
@@ -138,87 +138,218 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, Pi preparation and a 
   - Do: zone `949x.net`, DNS only (grey cloud), TTL auto: `*.ste` A 10.97.10.200, `s3.ste` A 10.97.10.201, `nas.ste` A 10.97.10.2, `k3s-ste-1.ste` A 10.97.10.101 (values from D1).
   - Expect: `for h in x.ste s3.ste nas.ste k3s-ste-1.ste; do dig +short $h.949x.net; done` prints .200, .201, .2, .101.
 
-- [ ] **P0.9 Pi bootloader: update and USB boot order** `[user]`
-  - Do:
-    1. Raspberry Pi Imager > Device "Raspberry Pi 4" > OS "Misc utility images" > "Bootloader (Pi 4 family)" > "USB Boot". Write it to a spare SD card.
-    2. Pi without SSD: insert the SD card, power on. Wait until the green LED blinks steadily (or the HDMI screen turns green), about 10 s. Power off, remove the SD card.
-  - Expect: checked in P0.10 (`BOOT_ORDER=0xf14`, bootloader date 2022-11-25 or later).
-  - If not: repeat with a freshly written card; check the PSU (official 5.1 V / 3 A).
-
-- [ ] **P0.10 Flash the SSD, home dry run** `[together]` 🔎 OV-1, OV-9
-  - Do (user):
-    1. Imager > Device "Raspberry Pi 4" > OS "Other general-purpose OS" > Ubuntu > latest **Ubuntu Server 24.04.x LTS (64-bit)** > storage: the USB SSD. At "use OS customisation?" choose **No**.
-    2. Re-plug the SSD. On the `system-boot` volume:
-       ```bash
-       B=/Volumes/system-boot
-       cp clusters/k3s-ste-1/cloud-init/user-data "$B/user-data"   # user niklas + public key already set
-       printf 'version: 2\nethernets:\n  eth0:\n    dhcp4: true\n    optional: true\n' > "$B/network-config"   # home DHCP
-       sed -i '' '1 s/$/ cgroup_memory=1 cgroup_enable=memory/' "$B/cmdline.txt"
-       cat "$B/cmdline.txt"   # still one line, ends with the cgroup flags
+- [x] **P0.9 Prepare the MacBook on macOS, before the wipe** `[user]`
+  - Do (on the MacBook, still on macOS):
+    1. Backup: _placeholder: the inventory of what to keep from this MacBook is being done separately. Do not continue until it is finished and the backup is checked._
+    2. Battery health: 347 cycles, capacity 87.4 % of design (read on Ubuntu with `upower` and `/sys/class/power_supply/BAT0/cycle_count`, 2026-12-14, P0.14). Also in the plan's Risks table.
+    3. Sign out of iCloud: System Settings > [your name] > Sign Out. This also turns off Find My Mac; check that the Mac is gone from the Find My device list. Sign out of the App Store and Music too if used.
+    4. Power on after an outage: Terminal (fish is fine):
+       ```fish
+       sudo nvram 'AutoBoot=%03'
+       nvram AutoBoot                     # expect: AutoBoot	%03
        ```
-    3. SSD into the **blue** USB 3 port, network cable, power on. Find the IP in UniFi (client `k3s-ste-1`). Wait about 10 min (package upgrade plus one reboot).
-  - Do (agent, `PI=niklas@<dhcp-ip>`):
+       The setting lives in NVRAM and survives the OS wipe. Do not reset NVRAM later (Option-Command-P-R): that clears it.
+    5. Ethernet dock: note the dock model (no MAC needed: netplan matches the USB NIC by driver, e.g. `r8152`). Check that macOS shows it under `networksetup -listallhardwareports`, which confirms the dock's Ethernet works.
+  - Expect: backup done, signed out, `AutoBoot	%03`, dock model noted.
+
+- [x] **P0.10 Create the Ubuntu installer stick** `[user]`
+  - Do (on the laptop, fish shell). Download the newest 26.04.x server ISO and check it against Ubuntu's `SHA256SUMS`:
+    ```fish
+    mkdir -p ~/Downloads/ubuntu-26.04; and cd ~/Downloads/ubuntu-26.04
+    set BASE https://releases.ubuntu.com/26.04
+    curl -fsSLO $BASE/SHA256SUMS
+    set ISO (grep -o 'ubuntu-26\.04[0-9.]*-live-server-amd64\.iso' SHA256SUMS)
+    echo $ISO                                    # e.g. ubuntu-26.04.1-live-server-amd64.iso
+    curl -fLO $BASE/$ISO
+    grep $ISO SHA256SUMS | shasum -a 256 -c -    # expect: <iso>: OK
+    ```
+    Optional, signature of `SHA256SUMS`: `curl -fsSLO $BASE/SHA256SUMS.gpg; gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys 843938DF228D22F7B3742BC0D94AA3F0EFE21092; gpg --verify SHA256SUMS.gpg SHA256SUMS` (expect "Good signature from Ubuntu CD Image Automatic Signing Key").
+    Write it to a USB stick (all data on the stick is lost). Either balenaEtcher (select the ISO, the stick, Flash; it verifies the write), or:
+    ```fish
+    diskutil list external physical              # find the stick by size and name
+    set DISK disk4                               # <-- the stick, double-check: NOT an internal disk
+    diskutil unmountDisk /dev/$DISK
+    sudo dd if=$ISO of=/dev/r$DISK bs=4m         # Ctrl-T shows progress
+    sync; diskutil eject /dev/$DISK
+    ```
+    macOS may then say the disk is not readable: click Ignore or Eject.
+  - Expect: `OK` from `shasum`; the stick is written and ejected.
+
+- [x] **P0.11 ⚠️ Install Ubuntu Server on the MacBook** `[user]`
+  - Context: wipes macOS for good. Needs: the charger, the USB-C Ethernet dock with a cable to the Balzers LAN, a USB keyboard (the internal keyboard needs the `applespi` driver, which may not load in the installer; the Touch Bar has no Esc/F-keys under Linux) and a USB-C hub or adapter for the keyboard and the stick.
+  - Do:
+    1. Power on and hold **Option (⌥)** until the boot picker appears. Choose **"EFI Boot"** (the USB stick). In GRUB pick "Try or Install Ubuntu Server". No Startup Security Utility change is needed (T1 Mac).
+    2. Installer screens:
+       - Language, keyboard: as preferred. Installer update: either is fine.
+       - Type of install: **Ubuntu Server** (not minimized). "Search for third-party drivers": off.
+       - Network: the dock's NIC (some `enx<mac>` interface; note the name) gets DHCPv4 from the Balzers LAN. Note the IP. Leave Wi-Fi unconfigured. Proxy: none. Mirror: default.
+       - Storage: **Use an entire disk**, the 500 GB Apple NVMe (`nvme0n1`), **"Set up this disk as an LVM group" ON**, encryption (LUKS "Encrypt the LVM group") **OFF**. Do not confirm yet: on the storage summary screen select `ubuntu-lv` (mounted at `/`) and **Edit** it to size **100G** (format ext4, mount `/`). Leave the rest of `ubuntu-vg` (about 360 GB) unallocated.
+         Check the size the installer proposes. Recent Subiquity versions default `ubuntu-lv` to roughly 100G or half the disk, so set 100G explicitly whatever it shows.
+         Expect on the summary: `/boot/efi` about 1G, `/boot` about 2G, `ubuntu-vg` with `ubuntu-lv` 100G and the remainder free. Then confirm the destructive action.
+         Why LVM: the free VG space is reserved for TopoLVM later (a future option, not deployed now; plan DECIDE D13). A plain ext4 root cannot be converted to LVM without repartitioning offline. Why no encryption: a LUKS passphrase at boot would block unattended reboots at a remote site.
+       - Profile: your name `niklas`, server name **`k3s-ste-1`**, user name **`niklas`**, a strong password. Store it in the password manager as "k3s-ste-1 console niklas": it is needed for console login and for sudo until step 4.
+       - Ubuntu Pro: skip.
+       - SSH: tick **Install OpenSSH server**. Key, one of:
+         - A (preferred): "Import SSH key" > from GitHub > your GitHub user name (the installer runs `ssh-import-id gh:<user>`). The fingerprints shown must include the admin key `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIveS+0VyQkUC+y/FECgIGPxphMoO+2/Khoy7vR4LzDn`. Leave "Allow password authentication over SSH" **off**.
+         - B (no GitHub import): leave the import empty and tick "Allow password authentication over SSH" for now. After the first boot, from the laptop: `ssh-copy-id -i ~/.ssh/<admin key>.pub niklas@<dhcp-ip>`. `bootstrap-host.sh` (P0.14) adds the key if missing and turns password SSH off again.
+       - Featured server snaps: select **none**.
+    3. When the install is done: "Reboot Now", remove the stick when asked. The Mac boots Ubuntu from the NVMe on its own (it is the only OS). If it shows a folder with a question mark: hold Option and pick "EFI Boot" on the internal disk.
+    4. Passwordless sudo for the agent (same as the earlier design, D3). From the laptop (fish), type the password once:
+       ```fish
+       ssh -t niklas@<dhcp-ip> 'echo "niklas ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/90-niklas >/dev/null && sudo chmod 0440 /etc/sudoers.d/90-niklas'
+       ssh niklas@<dhcp-ip> 'sudo -n true && echo nopasswd-ok'
+       ```
+       The quoted part runs in bash on the node, so `&&` is fine there.
+  - Expect: Ubuntu boots from the NVMe, SSH login with the key works, `nopasswd-ok`.
+  - If not: no "EFI Boot" in the picker: re-write the stick (P0.10) or try another port/hub. No network in the installer: plug the adapter in before power-on; otherwise finish without network and use option B after fixing it on the console.
+
+- [x] **P0.12 First login checks** `[agent]`
+  - Do (`NODE=niklas@<dhcp-ip>` from P0.11):
     ```bash
-    ssh $PI 'cloud-init status --wait; lsb_release -ds; uname -r; lsblk -o NAME,SIZE,MOUNTPOINT | head'
-    ssh $PI 'grep -E "CONFIG_ARM64_VA_BITS=|CONFIG_PGTABLE_LEVELS=" /boot/config-$(uname -r)'   # OV-1
-    ssh $PI 'sudo rpi-eeprom-update; sudo rpi-eeprom-config | grep BOOT_ORDER'
-    ssh $PI 'cat /proc/cmdline | tr " " "\n" | grep cgroup; swapon --show; sudo dmesg | grep -iE "uas|reset" | tail'
-    scp -r clusters/k3s-ste-1 $PI:~/ && ssh $PI 'sudo ~/k3s-ste-1/scripts/install-k3s.sh'
-    ssh $PI 'sudo cat /etc/rancher/k3s/k3s.yaml' | sed -e "s#127.0.0.1#<dhcp-ip>#" > ~/.kube/k3s-ste-1-dryrun.yaml
+    ssh $NODE 'lsb_release -ds; uname -rm; cat /sys/class/dmi/id/product_name; \
+      lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS; cat /sys/class/nvme/nvme0/model; \
+      ip -br link; ip -4 -br addr; ip route show default; ls /etc/netplan/; \
+      timedatectl show -p NTPSynchronized --value; swapon --show'
+    ssh $NODE 'sudo dmesg | grep -iE "r8152|cdc_ncm|ax88179|nvme|applesmc|brcmfmac" | tail -20'
+    ssh $NODE 'sudo vgs; sudo lvs; df -h /'   # [agent] LVM check
+    ```
+  - Expect: Ubuntu 26.04.x LTS, kernel 7.x `x86_64`, `MacBookPro14,3`; `nvme0n1` about 500 GB with the EFI partition on `/boot/efi`, `/boot` (about 2G) and ext4 on `/` as `ubuntu-vg/ubuntu-lv` (LVM, 100G, see the LVM check below); an `enx<mac>` interface UP with the DHCP IP and the default route; NTP `yes`; swap `/swap.img` (removed in P0.14); the adapter driver in `dmesg` (likely `r8152`), no NVMe errors.
+  - LVM check (`[agent]`): expect VG `ubuntu-vg` with VFree about 360G, one LV `ubuntu-lv` of 100G, and `/` about 98G size on `/dev/mapper/ubuntu--vg-ubuntu--lv`. If `ubuntu-lv` is larger and VFree is small, shrinking is possible later but is easier to fix by reinstalling now, before P0.14 onward.
+  - If NTP is `no` after a few minutes: check that UDP 123 leaves the Balzers LAN; `bootstrap-host.sh` waits up to 5 minutes and stops otherwise.
+
+- [x] **P0.13 Stable NIC name `lan0` (DHCP netplan)** `[agent]`
+  - Context: from now on the NIC is `lan0` (match by kernel driver `r8152`/`r8153_ecm`/`ax88179_178a`, `set-name`), the name the Cilium values and `install-k3s.sh` use. The rename happens when the device appears, so it needs a reboot. Same NIC, so DHCP gives the same IP.
+  - Never match on `name:` with `set-name:`: netplan writes `OriginalName=enx*` into the `.link`, which no longer matches once the NIC is `lan0`. The next `udevadm trigger` (a udev/systemd upgrade, also by unattended-upgrades) then lets the stock `73-usb-net-by-mac.link` rename it back to `enx<mac>` and the node loses its config and IP (happened on 2026-12-14, session log). `Driver=` matches on every re-trigger.
+  - Do:
+    ```bash
+    scp -r clusters/k3s-ste-1 $NODE:~/
+    ssh $NODE 'sudo bash -s' <<'SH'
+    set -e
+    mkdir -p -m 0700 /root/netplan-installer
+    [ -n "$(ls -A /root/netplan-installer)" ] || cp -a /etc/netplan/. /root/netplan-installer/   # installer files, once
+    rm -f /etc/netplan/*.yaml
+    install -m 0600 /home/niklas/k3s-ste-1/netplan/50-k3s-ste-1-dhcp.yaml /etc/netplan/50-k3s-ste-1.yaml
+    # cloud-init must not rewrite the network (harmless if cloud-init is disabled after the install)
+    if [ -d /etc/cloud/cloud.cfg.d ]; then echo 'network: {config: disabled}' > /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg; fi
+    if netplan generate; then echo netplan-ok; else
+      rm -f /etc/netplan/50-k3s-ste-1.yaml; cp -a /root/netplan-installer/. /etc/netplan/; netplan generate; echo ROLLED-BACK; exit 1
+    fi
+    SH
+    ssh $NODE 'sudo reboot'
+    # wait for SSH, then:
+    ssh $NODE 'ip -br link show lan0; ip -4 -br addr show lan0; ip route show default; resolvectl domain lan0; \
+      sudo cat /run/systemd/network/10-netplan-lan0.link'
+    # the rename must survive a udev re-trigger (detached: an SSH drop cannot kill it)
+    ssh $NODE 'sudo systemd-run --unit=retrigger-test -p Type=oneshot -p RemainAfterExit=yes --no-block /bin/sh -c \
+      "udevadm control --reload && udevadm trigger --action=add --subsystem-match=net && sleep 5 && ip -br link"'
+    sleep 15; ssh $NODE 'journalctl -u retrigger-test -o cat | grep -E "lan0|enx"; sudo systemctl stop retrigger-test'
+    ```
+  - Expect: `netplan-ok`; the `.link` has `[Match] Driver=r8152 r8153_ecm ax88179_178a` (no `OriginalName=`); after the reboot `lan0` is UP with the same DHCP IP, the default route is via `lan0`, no search domain; after the re-trigger still `lan0`, no `enx...`.
+  - If `ROLLED-BACK`: the installer config is back; fix the repo file and repeat.
+  - If the node is unreachable after the reboot: on the console (USB keyboard, password from P0.11) run `ip -br link` (is the adapter still `enx...`? then the match did not apply: check its driver with `udevadm info /sys/class/net/enx* | grep ID_NET_DRIVER` against the netplan `driver:` list, and that the file is valid), restore with `sudo rm /etc/netplan/50-k3s-ste-1.yaml && sudo cp -a /root/netplan-installer/. /etc/netplan/ && sudo netplan apply`, fix the repo file, repeat.
+
+- [x] **P0.14 Host bootstrap** `[agent]`
+  - Context: [`bootstrap-host.sh`](../../clusters/k3s-ste-1/scripts/bootstrap-host.sh) replaces the former cloud-init user-data. It waits for NTP, pauses the apt timers, upgrades and installs the packages, writes the sysctl/journald/networkd/logind/sshd/modprobe drop-ins, masks the sleep targets, starts `mbpfan` and `upower` (power off at 10 % battery), removes swap, disables Wi-Fi, installs the `lan0-watchdog` script, service and timer, purges and masks ModemManager, and re-enables the apt timers. Idempotent.
+  - Run it in a transient systemd unit, never in the SSH session: the upgrade restarts udev/systemd and can briefly drop the network, and a dropped SSH session would kill the script halfway (2026-12-14). The script prints a `NOTE` when started outside a unit.
+  - Do:
+    ```bash
+    scp -r clusters/k3s-ste-1 $NODE:~/        # refresh the copy
+    run='sudo systemctl reset-failed bootstrap-host 2>/dev/null; sudo systemctl stop bootstrap-host 2>/dev/null; \
+      sudo systemd-run --unit=bootstrap-host --property=Type=oneshot --property=RemainAfterExit=yes --no-block \
+      /home/niklas/k3s-ste-1/scripts/bootstrap-host.sh'
+    ssh $NODE "$run"
+    # poll (reconnect if SSH drops) until ActiveState=active Result=success, or failed:
+    ssh $NODE 'systemctl show -p ActiveState,Result bootstrap-host; journalctl -u bootstrap-host -n 20 -o cat'
+    ssh $NODE 'journalctl -u bootstrap-host -o cat | sed -n "/==> summary/,\$p"'
+    ssh $NODE 'sudo reboot'                   # new kernel, Wi-Fi blacklist, no swap file
+    # wait for SSH. Second run must change nothing: "changes:  0", no "wrote"/"set" lines:
+    ssh $NODE "$run"; # poll as above, then:
+    ssh $NODE 'journalctl -u bootstrap-host -b -o cat | grep -E "^(wrote|set|removed) |^changes:"'
+    ssh $NODE 'swapon --show; ls /swap.img; lsmod | grep -c brcmfmac; \
+      systemctl is-active mbpfan upower apt-daily.timer apt-daily-upgrade.timer; \
+      systemctl is-enabled sleep.target suspend.target hibernate.target; \
+      systemd-analyze cat-config systemd/logind.conf | grep -E "^HandleLid"; \
+      grep -E "^(UsePercentageForPolicy|Percentage(Low|Critical|Action)|CriticalPowerAction)=" /etc/UPower/UPower.conf; \
+      upower -i $(upower -e | grep -m1 BAT) | grep -E "state|percentage|capacity|energy-full"; \
+      cat /sys/class/power_supply/BAT0/cycle_count; sensors | grep -iE "package|fan|exhaust"; \
+      sudo sshd -T | grep -E "^(passwordauthentication|permitrootlogin)"; hostname -f'
+    ```
+    Then the user, while the agent watches `ping` and `ssh $NODE uptime`:
+    1. Close the lid for 2 minutes: the node stays reachable. **PASSED 2026-12-14:** lid closed 2.5 min, no suspend, node reachable, CPU 47-48 °C.
+    2. Dock power cut (simulates a mains outage; the OWC dock needs its own power and loses it on every outage, wherever the charger is plugged in): pull the dock's power for about 5 minutes. Expected: the dock returns on USB 2 only, `lan0` stays missing, `lan0-watchdog` logs `lan0 unhealthy for 3xxs: rebooting` after 300 s and reboots, `lan0` is UP after the reboot. **PASSED 2026-12-14 (see below).** The earlier separate charger test is superseded.
+    3. Optional (takes hours, can also be done at Steg later): let the battery run down under load until upower powers the node off at 10 %, then plug in the charger: `AutoBoot=%03` boots it again.
+  - Expect: unit `Result=success`, journal ends with `bootstrap done`; second run `changes:  0 config files written` and no `wrote`/`set` lines; no swap, `/swap.img` gone, `brcmfmac` count 0; `active` four times; sleep targets `masked`; three `HandleLid...=ignore`; the five UPower keys as set; `passwordauthentication no`, `permitrootlogin no`; `hostname -f` prints `k3s-ste-1.ste.949x.net`; fan and CPU temperature readings present. Lid and dock power cut tests pass; `systemctl list-timers lan0-watchdog.timer` shows the timer, `systemctl is-enabled ModemManager` prints `masked`. Log the cycle count and capacity in P0.9 and the plan's Risks table (done: 347 cycles, 87.4 %).
+  - **Dock power cut test: PASSED (2026-12-14).** Dock power pulled about 17:05. `Dec 14 17:10:19 lan0-watchdog[4607]: lan0 unhealthy for 310s: rebooting (reboot 1 of 3 per hour)`; reboot at 17:10:23, new boot 17:10:34; `lan0` UP after the reboot, reboot counter has one entry. Downtime about 6 min. Side finding: after the reboot Balzers DHCP handed out 10.96.20.188 instead of .189, because the DHCP server holds two leases for MAC `00:50:b6:ab:b2:11` from the earlier incident. Fix for the Balzers dry run: a UniFi fixed IP for that MAC (or note the current IP); at Steg the address is static, so this does not apply there.
+  - **Recovery model (replaces the old "required layout").** The OWC dock needs its own power and loses it on every mains outage, wherever the charger is plugged in; at Steg the switch and UniFi gateway are down during a real outage too. What matters is unattended recovery when power returns: the dock comes back on USB 2 only, `lan0` stays missing, `lan0-watchdog` reboots after 300 s, `lan0` returns after the reboot. Longer outage: the MacBook runs on battery; at 10 % upower powers it off and `AutoBoot=%03` boots it when power returns. Optional hardening (open, plan D14): replace the dock with a bus-powered USB-C Ethernet adapter, e.g. the Lenovo ThinkPad adapter (r8152, already in the netplan driver list); the battery keeps it powered through outages and the hot-plug issue disappears.
+  - **Original charger test (superseded by the dock power cut test above): FAILED (2026-12-14).** The charger was in the dock (PD passthrough to the MacBook). Unplugging it cut the dock's power: the NIC vanished from USB 3 (`usb 4-1.2 disconnect`). When power returned the dock re-enumerated on USB 2 only (bus 1); the Alpine Ridge Thunderbolt xHCI buses 004/006 stayed empty, the kernel logged `thunderbolt ... device links to tunneled native ports are missing!`, and `lan0` never came back, even after re-plugging the cable. Only a reboot restored it. Alpine Ridge (MacBookPro14,3) does not reliably re-establish USB 3 tunnels after a hot-plug or dock power loss on Linux, so the dock losing power needs a reboot, which the watchdog does.
+  - **Mitigations (in `bootstrap-host.sh`):** (1) recovery model above (no layout requirement); (2) `lan0-watchdog.timer` (every 30 s, first run 2 min after boot) runs `/usr/local/sbin/lan0-watchdog.sh`: if `lan0` is missing, not `up` or has no IPv4 address for 300 s it logs (`journalctl -u lan0-watchdog`) and runs `systemctl reboot`; no reboot within 10 min of boot; at most 3 watchdog reboots per hour and 6 per 24 h (`/var/lib/lan0-watchdog/reboots`), after that it only logs, once per hour. It fails closed: if the reboot history cannot be written it logs `not writable: not rebooting`. If the host is still up 5 min after a requested reboot (a later timer run sees `/run/lan0-watchdog.requested`), it escalates to `systemctl reboot --force`, then `--force --force`. Dry run: `sudo env IFACE=doesnotexist DRYRUN=1 THRESHOLD=5 BOOT_GRACE=1 SINCE_FILE=/tmp/x REBOOTS_FILE=/tmp/y CAPPED_FILE=/tmp/z REQUESTED_FILE=/tmp/r /usr/local/sbin/lan0-watchdog.sh` prints `DRYRUN: would reboot`; with `REBOOTS_FILE=/proc/nope/reboots` it prints `not writable: not rebooting`; (3) ModemManager is purged and masked (it claimed `lan0` as a modem port in the journal).
+  - If `applesmc`/`coretemp` do not load or `mbpfan` fails: stop and check `dmesg`; the SMC still runs the fans by itself, so this is not a blocker if the user accepts it.
+  - If `upower` refuses `PowerOff` (`journalctl -u upower`): fallback is a small systemd timer that reads `/sys/class/power_supply/BAT0/{status,capacity}` and runs `systemctl poweroff` below 10 % while discharging (agree with the user first).
+
+- [x] **P0.15 Dry run: k3s and Cilium** `[agent]` 🔎 OV-1, OV-9
+  - Do (still on the Balzers DHCP IP):
+    ```bash
+    ssh $NODE 'sudo ~/k3s-ste-1/scripts/install-k3s.sh'
+    ssh $NODE 'sudo cat /etc/rancher/k3s/k3s.yaml' | sed -e "s#127.0.0.1#<dhcp-ip>#" > ~/.kube/k3s-ste-1-dryrun.yaml
     export KUBECONFIG=~/.kube/k3s-ste-1-dryrun.yaml
     helm repo add cilium https://helm.cilium.io/ && helm repo update cilium
-    helm upgrade --install gateway-api-crds apps/gateway-api-crds/helm -n kube-system \
-      -f apps/gateway-api-crds/settings/k3s-ste-1/k3s-ste-1-gateway-api-crds-helm-values.yaml
+    helm template gateway-api-crds apps/gateway-api-crds/helm -n kube-system \
+      -f apps/gateway-api-crds/settings/k3s-ste-1/k3s-ste-1-gateway-api-crds-helm-values.yaml \
+      | kubectl apply --server-side --field-manager=argocd-controller -f -    # not helm install: release secret > 1 MiB (P0.15); Argo CD's SSA manager, so it adopts the fields cleanly
     helm upgrade --install cilium cilium/cilium --version "$(ver cilium)" -n kube-system \
       -f apps/cilium/settings/global-cilium-helm-values.yaml -f apps/cilium/settings/k3s-ste-1/k3s-ste-1-cilium-helm-values.yaml
     kubectl -n kube-system rollout status ds/cilium --timeout=10m
-    kubectl get nodes -o wide                                   # Ready
-    ssh $PI 'sudo ls /etc/cni/net.d/'                            # 05-cilium.conflist (OV-9)
-    sleep 300; kubectl -n kube-system get pods -l k8s-app=cilium-envoy   # Running, RESTARTS 0
-    kubectl -n kube-system logs ds/cilium-envoy | grep -iE "tcmalloc|mmap" || echo "no tcmalloc errors"
+    kubectl -n kube-system rollout status ds/cilium-envoy --timeout=10m
+    kubectl get nodes -o wide                                    # Ready, INTERNAL-IP = DHCP IP
+    ssh $NODE 'sudo ls /etc/cni/net.d/'                           # 05-cilium.conflist (OV-9)
     kubectl -n kube-system exec ds/cilium -- cilium-dbg status --brief
+    kubectl -n kube-system exec ds/cilium -- cilium-dbg status | grep -E "KubeProxyReplacement|Encryption"
+    sleep 300; kubectl -n kube-system get pods -l 'k8s-app in (cilium, cilium-envoy)'   # Running, RESTARTS 0
+    ssh $NODE 'sudo dmesg | grep -iE "r8152|usb .*reset|link is (down|up)" | tail; sensors | grep -iE "package|fan"'
     ```
-  - Expect: Ubuntu 24.04.x, root on the SSD (`sda2` on `/`), BOOT_ORDER `0xf14`, bootloader 2022-11-25 or newer, cgroup flags present, no swap, install script prints only `ok` lines, node Ready, `cilium-envoy` Running without restarts for 5 min. Record the VA bits and the envoy result as OV-1 and the CNI path as OV-9.
-  - If envoy crash-loops with tcmalloc/mmap errors: set `envoy.enabled: false` in `apps/cilium/settings/k3s-ste-1/k3s-ste-1-cilium-helm-values.yaml`, re-run the cilium `helm upgrade`, check the agent pod (Envoy runs inside it). If that also fails: stop and agree the plan's fallback 2 with the user (Gateway API off on this cluster).
+  - Expect: install script prints only `ok` lines; node Ready; `KubeProxyReplacement: True [lan0 ...]`; Encryption Wireguard; `cilium` and `cilium-envoy` Running with 0 restarts after 5 min; no USB resets or link flaps; temperatures normal. Record OV-1 (Cilium on 26.04 / kernel 7.x with `lan0`) and OV-9 (CNI path).
   - If the node stays NotReady: check where k3s's containerd looks for CNI config with `sudo grep -E 'bin_dirs?|conf_dir' /var/lib/rancher/k3s/agent/etc/containerd/config.toml`. With `flannel-backend: none` it should be unset or `/opt/cni/bin` + `/etc/cni/net.d`; if it differs, set `cni.binPath` / `cni.confPath` in the cilium instance values to match.
-  - If USB resets show up in `dmesg`: add `usb-storage.quirks=<vid>:<pid>:u` (from `lsusb`) to `cmdline.txt`, reboot, re-check.
+  - If Cilium does not list `lan0` as a device: check `ip -br link` and the `devices` value; stop and fix before travel.
+  - If `cilium-envoy` crash-loops: read its logs, stop and agree with the user (options: `envoy.enabled: false`, see Day 2; or Ubuntu 24.04 as the plan's fallback).
 
-- [ ] **P0.11 DECIDE D11: get the values to `main`** `[together]`
+- [ ] **P0.16 DECIDE D11: get the values to `main`** `[together]`
   - Context: Argo CD tracks the default branch. The k3s-ste-1 values must be on `main` before P5.4. The change to existing clusters is only the `infra` AppProject addition (P0.3).
   - Do: once the user approves, commit (Conventional Commits, e.g. `feat(k3s-ste-1): add Steg site cluster and AIStor S3 target`), push, open a PR, merge. Confirm each push/merge.
   - Expect: PR merged; Argo CD on omni-local and zendo stays Synced (the AppProject change applies cleanly).
 
-- [ ] **P0.12 Reset the dry run and set the static network** `[together]`
-  - Do (agent, still at home on the DHCP IP):
+- [ ] **P0.17 Reset the dry run and set the static Steg network** `[together]`
+  - Do (agent, still in Balzers on the DHCP IP):
     ```bash
-    ssh $PI 'sudo ip link delete cilium_host; sudo ip link delete cilium_net; sudo ip link delete cilium_vxlan; \
+    ssh $NODE 'sudo ip link delete cilium_host; sudo ip link delete cilium_net; sudo ip link delete cilium_vxlan; \
       sudo sh -c "iptables-save | grep -iv cilium | iptables-restore; ip6tables-save | grep -iv cilium | ip6tables-restore"; \
       sudo /usr/local/bin/k3s-uninstall.sh'
-    # Static Steg config for the next boot. cloud-init only renders the network on the first boot,
-    # so write netplan directly. The repo file has a top-level `network:` key, so it is a valid
-    # netplan file as-is. Keep the DHCP file as the rollback copy, then validate the new one.
-    scp clusters/k3s-ste-1/cloud-init/network-config $PI:/tmp/network-config
-    ssh $PI 'sudo cp -a /etc/netplan/50-cloud-init.yaml /root/50-cloud-init.yaml.dhcp && \
-      sudo install -m 0600 /tmp/network-config /etc/netplan/50-cloud-init.yaml && \
-      sudo netplan generate && echo netplan-ok'
-    # Only after netplan-ok: stop cloud-init from rewriting the network, then power off.
-    ssh $PI 'sudo install -m 0644 /tmp/network-config /boot/firmware/network-config && \
-      echo "network: {config: disabled}" | sudo tee /etc/cloud/cloud.cfg.d/99-disable-network-config.cfg && \
-      sudo shutdown -h now'
+    scp -r clusters/k3s-ste-1 $NODE:~/
+    # Static Steg file in place of the DHCP one; validate it. The DHCP file in ~/k3s-ste-1/netplan/ is the rollback copy.
+    ssh $NODE 'sudo bash -s' <<'SH'
+    set -e
+    install -m 0600 /home/niklas/k3s-ste-1/netplan/50-k3s-ste-1.yaml /etc/netplan/50-k3s-ste-1.yaml
+    if netplan generate; then echo netplan-ok; else
+      install -m 0600 /home/niklas/k3s-ste-1/netplan/50-k3s-ste-1-dhcp.yaml /etc/netplan/50-k3s-ste-1.yaml
+      netplan generate; echo ROLLED-BACK; exit 1
+    fi
+    SH
+    # Only after netplan-ok:
+    ssh $NODE 'sudo shutdown -h now'
     ```
-    Do **not** run `netplan apply` at home: the static Steg address would cut the session. `netplan generate` only validates and writes the files for the next boot.
-  - Expect: `netplan-ok`, then the Pi powers off. k3s is gone; the OS, user and packages stay.
-  - If `netplan generate` fails (the second command is not run): roll back with `ssh $PI 'sudo install -m 0600 /root/50-cloud-init.yaml.dhcp /etc/netplan/50-cloud-init.yaml && sudo netplan generate'`, fix the repo file, repeat. Do not power off with a broken netplan.
-  - Rollback later (Pi must go back on DHCP, e.g. the Steg IPs change): on the Pi `sudo install -m 0600 /root/50-cloud-init.yaml.dhcp /etc/netplan/50-cloud-init.yaml && sudo netplan generate` before shutdown; without network access, do the same on the SSD's root partition from a Linux machine (P3.1).
+    Do **not** run `netplan apply` in Balzers: the static Steg address would cut the session. `netplan generate` only validates and writes the files for the next boot.
+  - Expect: `netplan-ok`, then the MacBook powers off. k3s is gone; the OS, user, packages and host settings stay.
+  - If `ROLLED-BACK`: the DHCP file is back in place; fix the repo file and repeat. Do not power off with a broken netplan.
+  - Rollback later (back to DHCP, e.g. the Steg IPs change): `sudo install -m 0600 ~/k3s-ste-1/netplan/50-k3s-ste-1-dhcp.yaml /etc/netplan/50-k3s-ste-1.yaml && sudo netplan generate` before shutdown; without network, do the same on the console and add `sudo netplan apply`.
 
-- [ ] **P0.13 GATE Phase 0** `[together]`
+- [ ] **P0.18 GATE Phase 0** `[together]`
   - Gate:
-    - [ ] D1, D2, D3 decided; repo changes reviewed and on `main` (P0.2, P0.3, P0.11)
+    - [ ] D1, D2, D3 decided; repo changes reviewed and on `main` (P0.2, P0.3, P0.16)
     - [ ] Infisical identity, S3 keys, license, Argo OAuth secrets, Tailscale OAuth keys, offline project exist (P0.4-P0.7b)
     - [ ] DNS records resolve (P0.8)
-    - [ ] Dry run passed: node Ready, envoy OK or fallback chosen (P0.10)
-    - [ ] Pi powered off with static netplan (P0.12)
-  - Pack: Pi + PSU, SSD (attached), network cable, the spare SD card with the USB-boot bootloader image, micro-HDMI cable (to watch the boot).
+    - [ ] macOS prepared, `AutoBoot=%03` (P0.9); Ubuntu installed and bootstrapped, `lan0` stable (P0.11-P0.14)
+    - [ ] Dry run passed: node Ready, Cilium and envoy healthy on `lan0` (P0.15)
+    - [ ] MacBook powered off with the static netplan (P0.17)
+  - Pack: MacBook, its USB-C charger (87 W) and cable, the USB-C Ethernet dock (a spare dock works if its driver is `r8152`, `r8153_ecm` or `ax88179_178a`, the netplan `driver:` list), a network cable, a USB keyboard and USB-C hub (console), optionally the installer stick.
 
 ---
 
@@ -231,15 +362,15 @@ Plan: [Network](k3s-ste-1.md#network). UniFi only.
   - Expect: network exists; the DHCP range excludes .1-.20, .100-.120 and .200-.220.
 
 - [ ] **P1.2 Switch ports** `[user]`
-  - Do: put the ports for the Pi and the NAS on `ste-servers` (native/untagged).
+  - Do: put the ports for the node and the NAS on `ste-servers` (native/untagged).
   - Expect: a laptop on that port gets an address from the range.
 
 - [ ] **P1.3 Fixed IPs** `[user]`
-  - Do: fixed IP 10.97.10.2 for the NAS (by MAC, once it is connected in P2) and 10.97.10.101 for the Pi (the Pi is static anyway; the reservation stops DHCP from handing out .101).
+  - Do: fixed IP 10.97.10.2 for the NAS (by MAC, once it is connected in P2) and 10.97.10.101 for the node by the dock's MAC (read it from `ip -br link show lan0` on the node; it changes with the dock) (the node is static anyway; the reservation stops DHCP from handing out .101).
   - Expect: both visible under Client Devices once connected.
 
 - [ ] **P1.4 Site Magic and firewall** `[user]`
-  - Do: UniFi Site Manager > Site Magic: both sites connected and `ste-servers` included in the routed networks. Firewall: allow Balzers networks to `ste-servers`: ICMP (P1.5 pings), TCP 22 (SSH to the Pi), 80 (Gateway http-to-https redirect, tested in P4.4), 443 (Gateway), 5001 (DSM), 6443 (k3s API), 9000 (S3); add TCP 9443 only if D10 picks `s3Service.exposeConsole` (Console on 10.97.10.201:9443, P7.6). And `ste-servers` to Balzers (TCP 9000 to `s3.bal`, 443 outbound).
+  - Do: UniFi Site Manager > Site Magic: both sites connected and `ste-servers` included in the routed networks. Firewall: allow Balzers networks to `ste-servers`: ICMP (P1.5 pings), TCP 22 (SSH to the node), 80 (Gateway http-to-https redirect, tested in P4.4), 443 (Gateway), 5001 (DSM), 6443 (k3s API), 9000 (S3); add TCP 9443 only if D10 picks `s3Service.exposeConsole` (Console on 10.97.10.201:9443, P7.6). And `ste-servers` to Balzers (TCP 9000 to `s3.bal`, 443 outbound).
   - Expect: Site Magic shows the tunnel up with 10.97.10.0/24 listed.
 
 - [ ] **P1.5 Routing check, both directions** `[together]` 🔎 OV-8 (part)
@@ -293,7 +424,7 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
     - Security > Firewall: enable. Rules in order: allow all from 10.97.10.101; allow 5000/5001 from 10.96.0.0/16 and 10.97.10.0/24; deny all.
     - Security > Account: auto block on; disable the built-in `admin` account.
     - File Services: turn off AFP and anything not needed.
-  - Expect: from Balzers, `dig +short nas.ste.949x.net` prints 10.97.10.2 and DSM loads at `https://10.97.10.2:5001` (`nc -vz nas.ste.949x.net 5001`). No ping from Balzers: the DSM firewall drops ICMP from everything but the Pi (the Pi pings the NAS in P3.2).
+  - Expect: from Balzers, `dig +short nas.ste.949x.net` prints 10.97.10.2 and DSM loads at `https://10.97.10.2:5001` (`nc -vz nas.ste.949x.net 5001`). No ping from Balzers: the DSM firewall drops ICMP from everything but the node (the node pings the NAS in P3.2).
 
 - [ ] **P2.7 Shared folder** `[user]`
   - Do: Control Panel > Shared Folder > Create `k8s-csi-driver-nfs` on volume1, hide in Network Places, **recycle bin off**, no encryption. Then File Station: create the sub-folder `k8s-csi-driver-nfs/k3s-ste-1`.
@@ -328,27 +459,27 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
 
 ---
 
-## Phase 3: Pi on site
+## Phase 3: Node on site
 
 - [ ] **P3.1 Connect and boot** `[user]`
-  - Do: SSD in the blue USB 3 port, cable to a `ste-servers` port, power on.
-  - Expect: after about 1 min the Pi shows up in UniFi as 10.97.10.101.
-  - If not: check the switch port profile first. Connect HDMI to watch the boot (there is no console login: the user has no password). If the Pi does not boot from the SSD at all, run the spare bootloader card again (P0.9). If the network config is wrong, take the SSD to a Linux machine and fix `/etc/netplan/50-cloud-init.yaml` on the root partition (ext4).
+  - Do: place the MacBook on a hard surface with the hinge vents free (lid closed is fine, the lid switch is ignored). Dock in one USB-C port with the cable to a `ste-servers` port, charger in another USB-C port. Connecting the charger powers it on (`AutoBoot=%03`); otherwise press the power button.
+  - Expect: after about 1 min the node shows up in UniFi as 10.97.10.101 with the dock's MAC.
+  - If not: check the switch port profile first. Then the console: open the lid, log in as `niklas` with the password from P0.11 (USB keyboard), `ip -br link` (adapter must be `lan0`) and `networkctl status lan0`; fix `/etc/netplan/50-k3s-ste-1.yaml` and run `sudo netplan apply`.
 
 - [ ] **P3.2 OS check** `[agent]` 🔎 OV-8 (part)
   - Do:
     ```bash
-    ssh-keygen -R k3s-ste-1.ste.949x.net; ssh $PI 'hostname -f; ip -4 -br addr show eth0; ip route | head -2; \
+    ssh-keygen -R k3s-ste-1.ste.949x.net; ssh $NODE 'hostname -f; ip -4 -br addr show lan0; ip route | head -2; \
       timedatectl | grep synchronized; ping -c2 10.96.10.2; ping -c2 10.97.10.2; \
-      resolvectl domain eth0; getent hosts github.com'
+      resolvectl domain lan0; getent hosts github.com'
     ```
-  - Expect: `k3s-ste-1.ste.949x.net`, `10.97.10.101/24`, default via 10.97.10.1, clock synchronized, both pings answer, no search domain on eth0, `github.com` resolves to a public IP (not 10.97.10.200).
+  - Expect: `k3s-ste-1.ste.949x.net`, `10.97.10.101/24`, default via 10.97.10.1, clock synchronized, both pings answer, no search domain on `lan0`, `github.com` resolves to a public IP (not 10.97.10.200).
   - If the gateway hands out a search domain (`ste.949x.net`) via DHCP or `resolvectl domain` shows one: remove it (UniFi network setting / netplan). See the plan, Network, "No DNS search domain".
 
 - [ ] **P3.3 NFS mount test** `[agent]`
   - Do:
     ```bash
-    ssh $PI 'sudo mkdir -p /mnt/nfstest && sudo mount -t nfs -o nfsvers=4.1,hard 10.97.10.2:/volume1/k8s-csi-driver-nfs/k3s-ste-1 /mnt/nfstest && \
+    ssh $NODE 'sudo mkdir -p /mnt/nfstest && sudo mount -t nfs -o nfsvers=4.1,hard 10.97.10.2:/volume1/k8s-csi-driver-nfs/k3s-ste-1 /mnt/nfstest && \
       sudo dd if=/dev/zero of=/mnt/nfstest/ddtest bs=1M count=1024 oflag=direct status=progress && \
       sudo dd if=/mnt/nfstest/ddtest of=/dev/null bs=1M iflag=direct status=progress && \
       sudo rm /mnt/nfstest/ddtest && sudo umount /mnt/nfstest'
@@ -358,7 +489,7 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
   - If `access denied`: NFS rule IP or "mounted subfolders" setting. If `Protocol not supported`: lower `nfsvers`.
 
 - [ ] **P3.4 GATE Phase 3** `[together]`
-  - Gate: [ ] Pi reachable by name from Balzers (P3.2) · [ ] NFS read/write works (P3.3).
+  - Gate: [ ] node reachable by name from Balzers (P3.2) · [ ] NFS read/write works (P3.3).
 
 ---
 
@@ -369,7 +500,7 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
 - [ ] **P4.1 Install k3s** `[agent]`
   - Do:
     ```bash
-    scp -r clusters/k3s-ste-1 $PI:~/ && ssh $PI 'sudo ~/k3s-ste-1/scripts/install-k3s.sh'
+    scp -r clusters/k3s-ste-1 $NODE:~/ && ssh $NODE 'sudo ~/k3s-ste-1/scripts/install-k3s.sh'
     ```
   - Expect: every check `ok`, `[INFO] systemd: Starting k3s`, node listed as NotReady.
   - If a check fails: fix it (the script names it) and re-run; the script is idempotent.
@@ -377,7 +508,7 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
 - [ ] **P4.2 Kubeconfig** `[agent]`
   - Do:
     ```bash
-    ssh $PI 'sudo cat /etc/rancher/k3s/k3s.yaml' \
+    ssh $NODE 'sudo cat /etc/rancher/k3s/k3s.yaml' \
       | sed -e 's#https://127.0.0.1:6443#https://k3s-ste-1.ste.949x.net:6443#' -e 's/: default$/: k3s-ste-1/' \
       > ~/.kube/k3s-ste-1.yaml && chmod 600 ~/.kube/k3s-ste-1.yaml
     export KUBECONFIG=~/.kube/k3s-ste-1.yaml; kubectl get nodes -o wide
@@ -392,12 +523,12 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
     kubectl get nodes
     kubectl -n kube-system exec ds/cilium -- cilium-dbg status --brief
     kubectl -n kube-system exec ds/cilium -- cilium-dbg status | grep -E "KubeProxyReplacement|Encryption|Host Routing"
-    ssh $PI 'sudo ls /etc/cni/net.d/'                                     # 05-cilium.conflist (OV-9)
+    ssh $NODE 'sudo ls /etc/cni/net.d/'                                     # 05-cilium.conflist (OV-9)
     kubectl run dnstest --rm -i --restart=Never --image=busybox:1.37 -- nslookup github.com
     ```
-  - Expect: node Ready; KubeProxyReplacement True on `eth0`; Encryption Wireguard; `cilium-envoy` Running with 0 restarts (as in the dry run); `nslookup github.com` from the pod returns a public IP, **not** 10.97.10.200. Confirm OV-1 and OV-9.
+  - Expect: node Ready; KubeProxyReplacement True on `lan0`; Encryption Wireguard; `cilium-envoy` Running with 0 restarts (as in the dry run); `nslookup github.com` from the pod returns a public IP, **not** 10.97.10.200. Confirm OV-1 and OV-9.
   - If `github.com` resolves to 10.97.10.200: a search domain reached the pods (`kubectl run ... -- cat /etc/resolv.conf` shows `search ... ste.949x.net`). Remove it from the node (P3.2) and restart CoreDNS; ESO, Argo CD and cert-manager fail until this is fixed.
-  - If envoy fails here but passed in P0.10: same fallback as P0.10.
+  - If envoy fails here but passed in P0.15: same handling as P0.15.
 
 - [ ] **P4.4 Cilium config and L2 check** `[agent]`
   - Do:
@@ -411,7 +542,7 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
     curl -sI -H 'Host: test.ste.949x.net' http://10.97.10.200/     # from a Balzers machine
     ```
   - Expect: pool with 21 IPs; Gateway PROGRAMMED (TLS listener waits for its cert until cert-manager runs in P6); Service EXTERNAL-IP 10.97.10.200; a lease `cilium-l2announce-kube-system-cilium-gateway-internal-gateway` held by `k3s-ste-1`; `curl` returns `301` to https (the redirect route).
-  - If no answer from Balzers: on the Pi `ip neigh` / UniFi ARP table for .200; check `devices`, the policy `interfaces`, and that .200 is outside the DHCP range.
+  - If no answer from Balzers: on the node `ip neigh` / UniFi ARP table for .200; check `devices`, the policy `interfaces`, and that .200 is outside the DHCP range.
 
 - [ ] **P4.5 GATE Phase 4** `[together]`
   - Gate: [ ] node Ready (P4.3) · [ ] Envoy healthy or fallback applied (P4.3) · [ ] L2 IP .200 reachable from Balzers (P4.4).
@@ -420,7 +551,7 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
 
 ## Phase 5: External Secrets and Argo CD
 
-Order as in the other clusters' READMEs: ESO without values, bootstrap secret, ESO with values, Argo CD, argocd-init. Requires P0.11 (values on `main`).
+Order as in the other clusters' READMEs: ESO without values, bootstrap secret, ESO with values, Argo CD, argocd-init. Requires P0.16 (values on `main`).
 
 - [ ] **P5.1 ESO without values** `[agent]`
   - Do: README step 3, first command.
@@ -437,18 +568,18 @@ Order as in the other clusters' READMEs: ESO without values, bootstrap secret, E
 
 - [ ] **P5.4 Argo CD** `[agent]`
   - Do: README step 4.
-  - Expect: `kubectl -n argocd get applications` lists argocd-apps, then the 8 apps. The `cilium` app syncs without restarting the Cilium pods (`kubectl -n kube-system get pods -l k8s-app=cilium` age unchanged).
-  - If `argocd-apps` is stuck with "app path does not exist": the values are not on `main` yet (P0.11).
+  - Expect: `kubectl -n argocd get applications` lists argocd-apps, then the 9 apps. The `cilium` app syncs without restarting the Cilium pods (`kubectl -n kube-system get pods -l k8s-app=cilium` age unchanged).
+  - If `argocd-apps` is stuck with "app path does not exist": the values are not on `main` yet (P0.16).
 
 - [ ] **P5.5 GATE Phase 5** `[together]`
-  - Gate: [ ] ClusterSecretStore ready (P5.3) · [ ] Argo CD manages itself and shows all 8 apps (P5.4).
+  - Gate: [ ] ClusterSecretStore ready (P5.3) · [ ] Argo CD manages itself and shows all 9 apps (P5.4).
 
 ---
 
 ## Phase 6: Apps sync
 
 - [ ] **P6.1 All apps synced** `[agent]`
-  - Do: `kubectl -n argocd get applications -w` until done (Pi: allow 10-15 min).
+  - Do: `kubectl -n argocd get applications -w` until done (allow 10-15 min).
   - Expect: all Synced/Healthy. `aistor-objectstore` may retry until the operator's CRD exists (by design).
   - If one stays OutOfSync: `kubectl -n argocd get application <app> -o jsonpath='{.status.conditions}'`.
 
@@ -490,7 +621,7 @@ Order as in the other clusters' READMEs: ESO without values, bootstrap secret, E
 Run from a machine at **Balzers** unless noted, to prove the mesh path.
 
 - [ ] **P7.1 L2 IPs from Balzers** `[agent]` 🔎 OV-8
-  - Do: `kubectl -n aistor-objectstore get svc s3-ste` (EXTERNAL-IP 10.97.10.201); `nc -vz 10.97.10.201 9000`; `nc -vz 10.97.10.200 443`; user checks the UniFi ARP/client list shows .200 and .201 with the Pi's MAC.
+  - Do: `kubectl -n aistor-objectstore get svc s3-ste` (EXTERNAL-IP 10.97.10.201); `nc -vz 10.97.10.201 9000`; `nc -vz 10.97.10.200 443`; user checks the UniFi ARP/client list shows .200 and .201 with the node's MAC (`ip -br link show lan0`).
   - Expect: both ports open from Balzers. OV-8 answered.
 
 - [ ] **P7.2 TLS on s3.ste.949x.net:9000** `[agent]` 🔎 OV-5
@@ -542,9 +673,10 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
 
 - [ ] **P7.7 Resilience** `[together]`
   - Do:
-    1. `ssh $PI sudo reboot`; after 5 min: all Applications Healthy, `mc admin info ste` OK.
+    1. `ssh $NODE sudo reboot`; after 5 min: all Applications Healthy, `mc admin info ste` OK.
     2. User restarts the NAS from DSM. During the restart `mc ls ste-rw` hangs; after it: works again without a pod restart.
-  - Expect: both recover on their own. Time to recovery logged.
+    3. Dock power cut with MinIO on NFS (repeat of the P0.14 test, now with `hard` NFS mounts that can block a clean shutdown): user pulls the dock's power for about 5 minutes, then plugs it back in. `lan0-watchdog` reboots after 300 s; if the shutdown hangs on the NFS mount, it escalates to `systemctl reboot --force` 5 min later, then `--force --force`. Agent afterwards: `ssh $NODE 'journalctl -b -1 -u lan0-watchdog -o short-iso; journalctl -b -1 -n 50 -o short-iso'`.
+  - Expect: all recover on their own. Time to recovery logged; for step 3 the node is back with all Applications Healthy and `mc admin info ste` OK, and the journal shows whether escalation was needed.
   - If MinIO stays stuck after the NAS is back: `kubectl -n aistor-objectstore delete pod s3-pool-0-0`, log it as a follow-up.
 
 - [ ] **P7.9 Tailscale-only access to Steg** `[user]` (D2)
@@ -561,7 +693,7 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
 - [ ] **P8.1 Unattended upgrades; DECIDE D7** `[agent]`
   - Do:
     ```bash
-    ssh $PI 'printf "%s\n" "Unattended-Upgrade::Automatic-Reboot \"true\";" "Unattended-Upgrade::Automatic-Reboot-Time \"04:30\";" \
+    ssh $NODE 'printf "%s\n" "Unattended-Upgrade::Automatic-Reboot \"true\";" "Unattended-Upgrade::Automatic-Reboot-Time \"04:30\";" \
       | sudo tee /etc/apt/apt.conf.d/52unattended-upgrades-local && sudo unattended-upgrade --dry-run -d 2>&1 | tail -3 && \
       systemctl is-enabled unattended-upgrades apt-daily-upgrade.timer'
     ```
@@ -577,21 +709,21 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
        mc admin user add bal "<K3S_STE_1_STATE_BACKUP_ACCESS_KEY>" "<K3S_STE_1_STATE_BACKUP_SECRET_KEY>"
        mc admin policy attach bal k3s-ste-1-state-backup --user "<K3S_STE_1_STATE_BACKUP_ACCESS_KEY>"
        ```
-    2. User creates the age key pair on the laptop (never on the Pi):
+    2. User creates the age key pair on the laptop (never on the node):
        ```bash
        age-keygen -o ~/k3s-ste-1-backup.agekey    # prints "Public key: age1..."
        ```
        Store the file content in the password manager (item "k3s-ste-1 state backup age key") and in Infisical at `/k3s-ste-1-offline/K3S_STE_1_STATE_BACKUP_AGE_KEY` in the offline project from P0.7b. Then delete the local file. The agent writes the **public** key into the plan's State backup protection table (PR).
     3. Agent installs the tooling:
        ```bash
-       ssh $PI 'command -v age >/dev/null || sudo apt-get install -y age; \
-         curl -fsSLo /tmp/mc https://dl.min.io/client/mc/release/linux-arm64/mc && sudo install -m 0755 /tmp/mc /usr/local/bin/mc && \
+       ssh $NODE 'command -v age >/dev/null || sudo apt-get install -y age; \
+         curl -fsSLo /tmp/mc https://dl.min.io/client/mc/release/linux-amd64/mc && sudo install -m 0755 /tmp/mc /usr/local/bin/mc && \
          sudo install -m 0755 ~/k3s-ste-1/scripts/k3s-state-backup.sh /usr/local/sbin/k3s-state-backup && \
          sudo install -m 0644 ~/k3s-ste-1/systemd/k3s-state-backup.service ~/k3s-ste-1/systemd/k3s-state-backup.timer /etc/systemd/system/ && \
          sudo install -m 0600 /dev/null /etc/k3s-state-backup.env'
        ```
-    4. User fills `/etc/k3s-state-backup.env` (`ssh -t $PI sudoedit /etc/k3s-state-backup.env`, format in the script header): the dedicated backup user's keys (not `GLOBAL_RW`) and `AGE_RECIPIENT=age1...`.
-    5. Agent: `ssh $PI 'sudo systemctl daemon-reload && sudo systemctl enable --now k3s-state-backup.timer && sudo systemctl start k3s-state-backup.service && journalctl -u k3s-state-backup -n 5 --no-pager'`
+    4. User fills `/etc/k3s-state-backup.env` (`ssh -t $NODE sudoedit /etc/k3s-state-backup.env`, format in the script header): the dedicated backup user's keys (not `GLOBAL_RW`) and `AGE_RECIPIENT=age1...`.
+    5. Agent: `ssh $NODE 'sudo systemctl daemon-reload && sudo systemctl enable --now k3s-state-backup.timer && sudo systemctl start k3s-state-backup.service && journalctl -u k3s-state-backup -n 5 --no-pager'`
   - Expect: `uploaded k3s-ste-1-state-<stamp>.tar.gz.age`; `mc ls bal/k3s-ste-1-state-backup/k3s-ste-1/` shows it; `systemctl list-timers k3s-state-backup.timer` shows the next run. `mc rm` with the backup user's keys fails (no delete permission).
 
 - [ ] **P8.3 Backup readability check** `[agent]`
@@ -617,15 +749,15 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
 ### k3s upgrade
 
 1. Merge the Renovate PR for `clusters/k3s-ste-1/k3s/k3s-version.yaml` only if the Kubernetes minor is supported by the Cilium version in use.
-2. `ssh $PI sudo k3s-state-backup` (fresh backup).
-3. `scp -r clusters/k3s-ste-1 $PI:~/ && ssh $PI 'sudo ~/k3s-ste-1/scripts/install-k3s.sh'` (the install script upgrades in place).
+2. `ssh $NODE sudo k3s-state-backup` (fresh backup).
+3. `scp -r clusters/k3s-ste-1 $NODE:~/ && ssh $NODE 'sudo ~/k3s-ste-1/scripts/install-k3s.sh'` (the install script upgrades in place).
 4. `kubectl get nodes` shows the new version; all Applications Healthy.
 
-### Restore k3s state (Pi or SSD replaced)
+### Restore k3s state (node or disk replaced)
 
-1. Rebuild the OS as in P0.10 (static network-config directly), copy `clusters/k3s-ste-1/` to the Pi.
-2. On the laptop: download the newest `k3s-ste-1-state-<stamp>.tar.gz.age` and decrypt it with the offline key: `age -d -i <key file> -o k3s-state.tar.gz k3s-ste-1-state-<stamp>.tar.gz.age`. Copy only the decrypted tarball to the Pi (`scp`), never the key.
-3. Before installing k3s, on the Pi:
+1. Rebuild the OS as in P0.10-P0.14, but install the static `netplan/50-k3s-ste-1.yaml` in P0.13 (when on site), copy `clusters/k3s-ste-1/` to the node.
+2. On the laptop: download the newest `k3s-ste-1-state-<stamp>.tar.gz.age` and decrypt it with the offline key: `age -d -i <key file> -o k3s-state.tar.gz k3s-ste-1-state-<stamp>.tar.gz.age`. Copy only the decrypted tarball to the node (`scp`), never the key.
+3. Before installing k3s, on the node:
    ```bash
    sudo mkdir -p /var/lib/rancher/k3s /etc/rancher/node
    sudo tar -xzf k3s-state.tar.gz -C /var/lib/rancher/k3s server          # server/{db,token,tls,cred}
@@ -642,7 +774,24 @@ Toggle `envoy.enabled: false` in `apps/cilium/settings/k3s-ste-1/k3s-ste-1-ciliu
 
 ### Changing the network layout
 
-Plan [Network](k3s-ste-1.md#network) table first, then every `grep -rn "10.97.10" apps clusters` hit, the netplan file on the Pi (`/etc/netplan/50-cloud-init.yaml`), the DSM NFS rule and IP, UniFi, and the Cloudflare records.
+Plan [Network](k3s-ste-1.md#network) table first, then every `grep -rn "10.97.10" apps clusters` hit, the netplan file (`clusters/k3s-ste-1/netplan/50-k3s-ste-1.yaml`, installed as `/etc/netplan/50-k3s-ste-1.yaml`), the DSM NFS rule and IP, UniFi, and the Cloudflare records.
+
+### Replacing the USB Ethernet adapter
+
+Netplan matches the USB NIC by kernel driver (`r8152`, `r8153_ecm`, `ax88179_178a`) and renames it to `lan0`. A dock with one of these drivers needs no netplan edit. This holds only while exactly one USB Ethernet NIC is attached. Never switch back to a name glob (`enx*`): with `set-name` it breaks on the next udev re-trigger (P0.13).
+
+Before the swap, check the new dock's driver (on any Linux box, or on the node with both docks attached): `udevadm info /sys/class/net/enx* | grep ID_NET_DRIVER`. Another driver: add it to `driver:` in both `clusters/k3s-ste-1/netplan/*.yaml`, install the static file as in P0.13 and `sudo netplan generate` before the swap. Avoid `cdc_ncm`/`cdc_ether` (they also bind phones, modems and the MacBook's T1); if the dock only works with those, match on its `macaddress:` instead.
+1. Shut down (`sudo shutdown -h now`), plug in the new dock, power on (the rename happens when the device appears, so a reboot is required).
+2. Update the UniFi fixed IP (P1.3) to the new dock's MAC (`ip -br link show lan0`).
+3. Check as in P3.2; `kubectl -n kube-system exec ds/cilium -- cilium-dbg status | grep KubeProxyReplacement` shows `lan0`.
+
+### Battery check (every few months)
+
+```bash
+ssh $NODE 'upower -i $(upower -e | grep -m1 BAT) | grep -E "state|percentage|capacity|energy-full"; cat /sys/class/power_supply/BAT0/cycle_count'
+```
+
+Compare with the values logged in P0.14. The user checks the case: lid not closing flat, trackpad raised or a bulging bottom mean a swollen battery: power off and remove or replace it (plan, Risks).
 
 ---
 
@@ -655,3 +804,22 @@ Format: `- YYYY-MM-DD · <step ID> · <done|partial|decision|deviation|follow-up
 <!-- log starts below -->
 - 2026-12-13 · P0.3 · partial · Repo files prepared on branch `feat/k3s-ste-1` (not committed). Render check: cilium-config identical for omni-local and zendo; argocd-apps differs only in the infra AppProject additions. Waiting for the user's review.
 - 2026-12-13 · P0.3 · partial · Review fixes applied (no search domain, chart-default CNI paths, netplan `network:` wrapper + P0.12 order/rollback, networkd foreign-routes drop-in, age-encrypted state backup incl. node password with dedicated S3 user/policy, firewall/test alignment, console Service pinned, Renovate no-automerge for k3s/AIStor, subnet 10.97.10.0/24 confirmed). Render check re-run via `git archive main`: cilium-config identical, argocd-apps differs only in the infra AppProject. Still waiting for the user's review.
+- 2026-12-13 · P0.10 · deviation · First flash failed: the clock was wrong so cloud-init's apt failed, then `unattended-upgrades` ran a full upgrade; the USB SSD apparently dropped out (every command hit `Bus error`) and after a power cycle the rootfs looked damaged (hostname back to `ubuntu`, new DHCP IP, sshd refusing connections). Suspected cause: Argon ONE M.2 ASMedia bridge (`174c:1156`) dropout under load. Re-flashing with mitigations: no apt and no unattended upgrades at first boot (`user-data`), `usb-storage.quirks=174c:1156:u usbcore.autosuspend=-1` in `current/cmdline.txt`, controlled update after time sync with a `dmesg` watch, Argon fan daemon, I2C enabled.
+- 2026-12-14 · P0.9 · decision · Hardware changed: the Raspberry Pi 4 is replaced by an old MacBook Pro 15" 2017 (MacBookPro14,3, i7-7820HQ, 16 GB, 500 GB NVMe, USB-C Ethernet dock, model noted in P0.9). Why: after the USB-SSD dropout of 2026-12-13 the Pi's rootfs was corrupted, and the Pi hardware then died. Phase 0 rewritten (old P0.9-P0.13 are now P0.9-P0.18): macOS pre-wipe with `AutoBoot=%03`, Ubuntu Server 26.04 amd64 from a USB stick, `scripts/bootstrap-host.sh` instead of cloud-init, netplan with the NIC renamed to `lan0` (DHCP in Balzers, static at Steg), Cilium `devices` and L2 policy on `lan0`. All Pi specifics (EEPROM, SD card, cmdline flags, Argon fan, UAS quirk, envoy VA-bits risk) removed. Lessons kept: no apt before NTP sync, controlled upgrade with the apt timers paused.
+- 2026-12-14 · P0.11 · decision · Storage layout changed to LVM so TopoLVM can be added later: installer uses the entire disk with "Set up this disk as an LVM group" ON, encryption OFF (LUKS would block unattended reboots), `ubuntu-lv` (`/`) set to 100G, the rest of `ubuntu-vg` (about 360 GB) left unallocated for TopoLVM. TopoLVM itself is not deployed (plan D13, undecided). `bootstrap-host.sh` needs no change (it only removes `/swap.img`).
+- 2026-12-14 · P0.12 · blocked · Precondition 1 failed: SSH key auth to niklas@10.96.20.189 is refused (`Permission denied (publickey,password)`; with the default agent the server also hit `Too many authentication failures`, because the agent holds 6 keys). The GitHub key import did not happen or the key is not on the node. No step run. User must run `ssh-copy-id -i ~/.ssh/main_ssh_key_ed25519.pub niklas@10.96.20.189`, then check passwordless sudo (`sudo -n true`).
+- 2026-12-14 · P0.12 · done · Unblocked: SSH key added with `ssh-copy-id -f` (private key lives in the agent), passwordless sudo via `/etc/sudoers.d/90-niklas`, `~/.ssh/config` alias `k3s-ste-1` (HostName 10.96.20.189, User niklas, IdentitiesOnly). Checks as expected: Ubuntu 26.04.1 LTS, kernel 7.0.0-48-generic x86_64, MacBookPro14,3, nvme0n1 465.9G (APPLE SSD SM0512L), `ubuntu-lv` 100G, VFree 362.87g, `/` 98G (7.5G used), NIC `enx0050b6abb211` (MAC 00:50:b6:ab:b2:11, r8152) at 10.96.20.189, NTP yes, swap `/swap.img` 4G. `dmesg`: no NVMe errors, only `nvme: using unchecked data buffer`; brcmfmac firmware-not-found messages (Wi-Fi is blacklisted in P0.14).
+- 2026-12-14 · P0.13 · done · DHCP netplan installed (`netplan-ok`), rebooted. After the reboot `lan0` UP, same MAC, same IP 10.96.20.189, default route via `lan0`, no search domain.
+- 2026-12-14 · P0.14 · deviation · First `bootstrap-host.sh` run was interrupted: during the apt upgrade (systemd/udev/netplan packages, `Setting up udev` then `netplan-generator`) systemd re-executed at 15:54:39 and `lan0` was renamed back to `enx0050b6abb211` (`Interface name change detected`). The interface then fell to the dracut default network (`/run/systemd/network/zzzz-dracut-default.network`, `ClientIdentifier=mac`) and got 10.96.20.188 (metric 1024) instead of .189; SSH dropped, the script did not reach `bootstrap done` (last output `Setting up dmidecode`). The node was not rebooted since P0.13 (up since 15:53). Stopped at the deviation; not re-run yet. Host key at .188 is the same as for .189 (`ssh -o HostName=10.96.20.188 -o HostKeyAlias=10.96.20.189 k3s-ste-1`).
+- 2026-12-14 · P0.13 · fix · Root cause of the P0.14 interruption: netplan `match: name: "enx*"` + `set-name: lan0` generates `10-netplan-lan0.link` with `[Match] OriginalName=enx*`, which udev compares with the current name. The udev upgrade restarted udevd at 15:54:40 and re-triggered net devices; the device was already `lan0`, so the netplan `.link` no longer matched and the stock `/usr/lib/systemd/network/73-usb-net-by-mac.link` (`Path=*-usb-*`, `NamePolicy=mac`) renamed it back to `enx0050b6abb211` (15:54:41). netplan docs: `set-name` is meant for unique properties (MAC, path); `driver` accepts a list of globs since 0.104 (installed: netplan.io 1.2). Fix: both netplan files now match `driver: ["r8152", "r8153_ecm", "ax88179_178a"]` (not cdc_ncm/cdc_ether: generic class drivers, could match phone tethering or the T1); the `.link` is now `[Match] Driver=r8152 r8153_ecm ax88179_178a`. Installed as `/etc/netplan/50-k3s-ste-1.yaml` (0600; the only file there, installer config in `/root/netplan-installer`, cloud-init network disabled, no `/etc/systemd/network` overrides; dracut's `zzzz-dracut-default.network` kept as a last-resort DHCP for unmatched NICs), old file kept as `/root/50-k3s-ste-1.yaml.enx-glob.bak`. Rebooted: `lan0` UP at .189. Tests, each in a detached `systemd-run` unit: `udevadm control --reload && udevadm trigger --action=add --subsystem-match=net` -> still `lan0`; `systemctl daemon-reexec` + `systemctl restart systemd-udevd` + trigger -> still `lan0`; `apt-get install --reinstall udev systemd` (replays the incident: Reexecuting, udevd restart) -> still `lan0` at .189, no rename in the journal. P0.13 re-done.
+- 2026-12-14 · P0.14 · partial · `bootstrap-host.sh` re-run via `systemd-run --unit=bootstrap-host` (runbook P0.14 now uses this; the script prints a `NOTE` outside a unit and a `changes:` count). Run 1: `Result=success`, `bootstrap done`; apt had already finished in the interrupted run (0 upgraded, `dpkg --audit` clean), 5 changes (4 UPower keys, Wi-Fi blacklist + initramfs). Script fixes found on the way: Wi-Fi unload failed because `brcmfmac_wcc` holds `brcmfmac` (now unloads the vendor modules first; summary counted lines mentioning brcmfmac, now `^brcm`); `sshd -T` showed `passwordauthentication yes` because the installer's `50-cloud-init.conf` sorts before our `90-k3s-ste-1.conf` and sshd keeps the first value (drop-in renamed to `00-k3s-ste-1.conf`, old one removed, script now dies unless `sshd -T` shows `passwordauthentication no` and `permitrootlogin no`). Rebooted after run 1: `lan0` named correctly by the driver `.link`, but DHCP gave 10.96.20.188: the Balzers DHCP server holds two leases for this MAC (.188 for client-id `01:<mac>` taken by the dracut fallback during the incident, .189 for networkd's DUID) and after networkd's release at shutdown it handed the DUID client .188. Host side is fine; Balzers-only (Steg is static). Fix if it matters: UniFi fixed IP for 00:50:b6:ab:b2:11 or let the stale lease expire. Run 2 (after reboot): `changes: 0`, no `wrote`/`set` lines. Run 3 (sshd fix): `wrote 00-k3s-ste-1.conf`, `removed 90-k3s-ste-1.conf`; run 4: `changes: 0`. Password SSH refused (`Permission denied (publickey)`). Kernel unchanged (7.0.0-48-generic was already the newest; old 7.0.0-30 is autoremovable). `dmesg`: no NVMe or USB errors (only `nvme: using unchecked data buffer`). Final state: `mbpfan`/`upower` active; `applesmc`, `coretemp` loaded; fans 2161/1998 RPM, CPU about 49-50 °C; battery fully-charged 97.7 %, capacity 87.4 %, cycle count 347; UPower 25/15/10 % + `PowerOff`; no swap, `/swap.img` gone, fstab entry commented; 0 brcm modules (rfkill not installed, no wlan device left); three `HandleLid...=ignore`; sleep/suspend/hibernate/hybrid-sleep masked; apt timers and unattended-upgrades enabled. Resume: user lid and charger tests, log cycle count and capacity.
+- 2026-12-14 · P0.14 · deviation · Charger test FAILED in the original layout (charger in the dock, PD passthrough to the MacBook). Unplugging the charger cut the dock's power: `usb 4-1.2 disconnect`, NIC gone from USB 3. On power return the dock enumerated on USB 2 only (bus 1); Alpine Ridge xHCI buses 004/006 stayed empty, kernel: `thunderbolt 0000:06:00.0 / 0000:7c:00.0: device links to tunneled native ports are missing!`; `lan0` did not return after re-plugging the cable. Reboot recovered it: up 1 min later, `lan0` UP at 10.96.20.189, `r8152 4-2.1` on the 5000M bus, `lan0: renamed from enx0050b6abb211`. ModemManager had claimed `lan0` as a modem port (journal).
+- 2026-12-14 · P0.14 · fix · `bootstrap-host.sh` extended: `lan0-watchdog.sh` + service + timer (reboot after 300 s unhealthy; 10 min boot grace; max 3 reboots/h; env overrides `IFACE`, `DRYRUN`, `THRESHOLD`, `BOOT_GRACE`, `SINCE_FILE`, `REBOOTS_FILE`), ModemManager purged (only `libmm-glib0` depended on it, kept) and masked. Run via `bootstrap-host-5`: 6 changes (3 files, timer enabled, purge, mask), `bootstrap done`; repeat run `bootstrap-host-6`: `changes: 0`. Timer active (every 30 s); real run against `lan0` healthy (no state file, no log lines). Dry run with `IFACE=doesnotexist DRYRUN=1 THRESHOLD=5 BOOT_GRACE=1`: silent at t=0, `DRYRUN: would reboot: doesnotexist unhealthy for 6s` after 6 s; with `BOOT_GRACE=99999` it logs `not rebooting`. `ModemManager`: `masked`, package removed.
+- 2026-12-14 · P0.14 · decision · The "required layout" (charger directly into the MacBook, dock powered by the MacBook) was wrong and is removed: the OWC dock needs its own power and loses it on every mains outage whatever the layout, and at Steg the switch and gateway are down then too. Recovery model instead: dock back on USB 2 only, `lan0` missing, `lan0-watchdog` reboots after 300 s, `lan0` returns; long outage: battery, upower off at 10 %, `AutoBoot=%03` boots on power return. Optional hardening recorded as plan D14 (undecided): bus-powered USB-C Ethernet adapter, e.g. Lenovo ThinkPad (r8152).
+- 2026-12-14 · P0.14 · test · Simulated dock power cut: PASSED. Dock power pulled about 17:05; `Dec 14 17:10:19 lan0-watchdog[4607]: lan0 unhealthy for 310s: rebooting (reboot 1 of 3 per hour)`; reboot 17:10:23, new boot 17:10:34; `lan0` UP, reboot counter one entry; downtime about 6 min. The separate charger test is superseded.
+- 2026-12-14 · P0.14 · finding · After the reboot the Balzers DHCP handed out 10.96.20.188 instead of .189: the DHCP server holds two leases for MAC `00:50:b6:ab:b2:11` from the earlier incident. Fix for the Balzers dry run: UniFi fixed IP for that MAC (not needed at Steg, static address). Current position set to P0.15.
+- 2026-12-14 · P0.15 · deviation · `helm upgrade --install gateway-api-crds` failed: `Secret "sh.helm.release.v1.gateway-api-crds.v1" is invalid: data: Too long: may not be more than 1048576 bytes` (nothing applied). Cilium was installed before the CRDs existed, so the chart skipped the GatewayClass. Fix: CRDs rendered with `helm template ... | kubectl apply --server-side -f -` (10 CRDs), operator restarted, cilium `helm upgrade` re-run (rev 2): GatewayClass `cilium` Accepted=True. Runbook P0.15 and README step 2 now use `helm template | kubectl apply --server-side`.
+- 2026-12-14 · P0.15 · finding · From this Mac, Homebrew `kubectl`/`helm` get `dial tcp 10.96.20.189:6443: connect: no route to host` while `nc`/`curl` to the same port work: macOS Local Network privacy blocks those binaries (not a node issue). Workaround: `ssh -f -N -L 16443:127.0.0.1:6443 k3s-ste-1` and `kubectl --server https://127.0.0.1:16443` / `helm --kube-apiserver https://127.0.0.1:16443` (127.0.0.1 is in the cert). Kubeconfig `~/.kube/k3s-ste-1-dryrun.yaml` keeps `server: https://10.96.20.189:6443`. Fix on the Mac: allow the terminal app under System Settings > Privacy & Security > Local Network.
+- 2026-12-14 · P0.15 · done · Node at 10.96.20.189 (UniFi fixed IP), fresh boot. `install-k3s.sh` via `systemd-run --unit=install-k3s`: 8 `ok` lines, k3s v1.36.7+k3s1, `Result=success`. Cilium 1.20.5 (`ver cilium`). containerd config has no CNI dirs (defaults). Node `Ready`, INTERNAL-IP 10.96.20.189, kernel 7.0.0-48-generic, containerd 2.3.7-k3s1.36. `/etc/cni/net.d/05-cilium.conflist` (only file). `cilium-dbg status --brief`: `OK`; `KubeProxyReplacement: True [lan0 10.96.20.189 ... (Direct Routing)]`; `Encryption: Wireguard [NodeEncryption: Disabled, cilium_wg0 ...]`; `Routing: Tunnel [vxlan]`; `Devices: [lan0]`; `EnableL2Announcements: true`. After 7.5 min: cilium, cilium-envoy, cilium-operator, coredns, metrics-server, hubble-relay Running, 0 restarts. Pod `nslookup github.com` via 10.32.0.10: 74.161.79.192; pod `wget ifconfig.me` 80.248.194.53, HTTPS to github.com ok. `lan0` still UP at .189, SSH fine, `lan0-watchdog.timer` active, 0 `unhealthy` lines, no USB resets or link flaps after boot. `kubectl top node`: 254m CPU (3 %), 1035Mi (7 %); `free`: 1.7G used, 13.7G available. Package 52-72 °C, fans about 2000-2160 RPM. OV-1 and OV-9 confirmed (plan). k3s + Cilium left installed for P0.17.
+- 2026-12-14 · P0.14 · done · Lid test PASSED (lid closed 2.5 min, no suspend, CPU 47-48 °C); battery 347 cycles, 87.4 % capacity (P0.9, plan Risks). P0.9-P0.12 ticked (done during the install), P0.1-P0.8 stay open (not confirmed).
+- 2026-12-14 · P0.14 · fix · Review fixes in `bootstrap-host.sh`: `lan0-watchdog.sh` fails closed (state not writable or unreadable: log `not rebooting`, exit 0), caps 3 reboots/h and 6/24 h (history pruned to 24 h), capped state logged once per hour (`/run/lan0-watchdog.capped`), stdout only (no double logging), escalation to `systemctl reboot --force` and then `--force --force` when the host is still up 5 min after a requested reboot (`/run/lan0-watchdog.requested`), new overrides `ESCALATE_AFTER`, `CAPPED_FILE`, `REQUESTED_FILE`; no `cmd | grep -q` under pipefail; wait up to 10 min for running apt-daily jobs; timer restarted when its unit file changes. Run `bootstrap-host-7`: 1 change (`wrote /usr/local/sbin/lan0-watchdog.sh`), `bootstrap done`; `bootstrap-host-8`: `changes: 0`. Dry runs (`DRYRUN=1`, `IFACE=doesnotexist`, temp state paths): `REBOOTS_FILE=/proc/lan0-wd-test/reboots` -> `state ... not writable: not rebooting`; empty history -> `would reboot`; 3 in the last hour -> capped, logged once (second run silent); 6 in 24 h -> capped; 5 in 24 h -> `would reboot`; entry older than 24 h pruned; garbage lines ignored; request 400 s old at level 0/1 -> `would run systemctl reboot --force` / `--force --force`; request 10 s old -> silent. Real run on `lan0`: healthy, silent, no `/run` state; timer active. P7.7 step 3 added (dock power cut with MinIO on NFS).

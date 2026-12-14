@@ -1,6 +1,6 @@
 # k3s-ste-1: Synology DS213+ at Steg (nas.ste.949x.net).
 # Shared folder `k8s-csi-driver-nfs` on volume1, one sub-folder per cluster
-# (created by hand in runbook P2). The NFS rule allows only the Pi
+# (created by hand in runbook P2). The NFS rule allows only the node
 # (10.97.10.101), squash "No mapping", "Allow users to access mounted
 # subfolders" on.
 #
