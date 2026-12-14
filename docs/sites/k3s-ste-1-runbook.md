@@ -4,7 +4,7 @@ Execution layer for the plan [`k3s-ste-1.md`](k3s-ste-1.md). The plan says what 
 
 ## Current position
 
-➡️ **Next: P0.16 (merge the values to `main`, together), then P0.17 (reset the dry run, static Steg netplan, together). P0.4-P0.8 (Infisical identity and S3 secrets, AIStor license, GitHub OAuth, Tailscale OAuth and route, offline project, Cloudflare DNS) are open `[user]` steps that must be done before P5. P0.1-P0.3 are not confirmed either. P0.9-P0.15 done 2026-12-14; k3s + Cilium are still installed on the node (10.96.20.189, UniFi fixed IP) until P0.17.**
+➡️ **Next: P1.1 (Steg network in UniFi, `[user]`): `ste-servers` network, switch ports, fixed IPs 10.97.10.101 (dock MAC `00:50:b6:ab:b2:11`) and 10.97.10.3 (NAS), Site Magic and firewall. P0.1-P0.3 are not confirmed, and P0.4-P0.8 (Infisical identity and S3 secrets, AIStor license, GitHub OAuth, Tailscale OAuth and route, offline project, Cloudflare DNS) are still open `[user]` steps; the user account steps P0.4-P0.8 are needed before P5. P0.9-P0.17 done 2026-12-14; the node is powered off with the static Steg netplan (10.97.10.101) and no k3s/Cilium. P0.18 (Phase 0 gate) waits on P0.1-P0.8.**
 ⏳ **Waiting (deferred steps that are due later):** none
 
 ---
@@ -312,12 +312,12 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
   - If Cilium does not list `lan0` as a device: check `ip -br link` and the `devices` value; stop and fix before travel.
   - If `cilium-envoy` crash-loops: read its logs, stop and agree with the user (options: `envoy.enabled: false`, see Day 2; or Ubuntu 24.04 as the plan's fallback).
 
-- [ ] **P0.16 DECIDE D11: get the values to `main`** `[together]`
+- [x] **P0.16 DECIDE D11: get the values to `main`** `[together]`
   - Context: Argo CD tracks the default branch. The k3s-ste-1 values must be on `main` before P5.4. The change to existing clusters is only the `infra` AppProject addition (P0.3).
   - Do: once the user approves, commit (Conventional Commits, e.g. `feat(k3s-ste-1): add Steg site cluster and AIStor S3 target`), push, open a PR, merge. Confirm each push/merge.
   - Expect: PR merged; Argo CD on omni-local and zendo stays Synced (the AppProject change applies cleanly).
 
-- [ ] **P0.17 Reset the dry run and set the static Steg network** `[together]`
+- [x] **P0.17 Reset the dry run and set the static Steg network** `[together]`
   - Do (agent, still in Balzers on the DHCP IP):
     ```bash
     ssh $NODE 'sudo ip link delete cilium_host; sudo ip link delete cilium_net; sudo ip link delete cilium_vxlan; \
@@ -824,3 +824,6 @@ Format: `- YYYY-MM-DD · <step ID> · <done|partial|decision|deviation|follow-up
 - 2026-12-14 · P0.14 · done · Lid test PASSED (lid closed 2.5 min, no suspend, CPU 47-48 °C); battery 347 cycles, 87.4 % capacity (P0.9, plan Risks). P0.9-P0.12 ticked (done during the install), P0.1-P0.8 stay open (not confirmed).
 - 2026-12-14 · P0.14 · fix · Review fixes in `bootstrap-host.sh`: `lan0-watchdog.sh` fails closed (state not writable or unreadable: log `not rebooting`, exit 0), caps 3 reboots/h and 6/24 h (history pruned to 24 h), capped state logged once per hour (`/run/lan0-watchdog.capped`), stdout only (no double logging), escalation to `systemctl reboot --force` and then `--force --force` when the host is still up 5 min after a requested reboot (`/run/lan0-watchdog.requested`), new overrides `ESCALATE_AFTER`, `CAPPED_FILE`, `REQUESTED_FILE`; no `cmd | grep -q` under pipefail; wait up to 10 min for running apt-daily jobs; timer restarted when its unit file changes. Run `bootstrap-host-7`: 1 change (`wrote /usr/local/sbin/lan0-watchdog.sh`), `bootstrap done`; `bootstrap-host-8`: `changes: 0`. Dry runs (`DRYRUN=1`, `IFACE=doesnotexist`, temp state paths): `REBOOTS_FILE=/proc/lan0-wd-test/reboots` -> `state ... not writable: not rebooting`; empty history -> `would reboot`; 3 in the last hour -> capped, logged once (second run silent); 6 in 24 h -> capped; 5 in 24 h -> `would reboot`; entry older than 24 h pruned; garbage lines ignored; request 400 s old at level 0/1 -> `would run systemctl reboot --force` / `--force --force`; request 10 s old -> silent. Real run on `lan0`: healthy, silent, no `/run` state; timer active. P7.7 step 3 added (dock power cut with MinIO on NFS).
 - 2026-12-14 · D1 · decision · Steg NAS IP changed from 10.97.10.2 to 10.97.10.3 (user decision; 10.97.10.2 is not assigned to anything, its use by other devices is unknown). NAS stays in the server network 10.97.10.0/24. D1 updated; plan, README, runbook and csi-driver-nfs `server:` now use 10.97.10.3.
+- 2026-12-14 · P0.16 · done · D11 decided: the k3s-ste-1 values are on `main` (PR #617, squash-merged 2026-12-14).
+- 2026-12-14 · P0.17 · done · Reset: deleted `cilium_*` interfaces and `lxc*` veths, filtered cilium out of iptables/ip6tables, ran `k3s-uninstall.sh`, removed the leftover `/etc/cni/net.d/05-cilium.conflist` (and the empty `/etc/cni`). Checked: no `cilium_*` interfaces, 0 cilium lines in iptables, ip6tables and nft, `k3s` inactive, `lan0` still UP at 10.96.20.189, SSH fine. `clusters/k3s-ste-1` copied to `~/`; static `50-k3s-ste-1.yaml` installed as `/etc/netplan/50-k3s-ste-1.yaml` (0600), `netplan generate` printed `netplan-ok` (no apply). Generated `10-netplan-lan0.network`: `Address=10.97.10.101/24`, `Gateway=10.97.10.1` (default route), `DNS=10.97.10.1`, `DNS=1.1.1.1`; `.link`: `Driver=r8152 r8153_ecm ax88179_178a`, `Name=lan0`. Hostname `k3s-ste-1`, `/etc/hosts` fine, no `10.96.20` in `/etc`. `lan0-watchdog.timer` left enabled. Node powered off with `systemd-run --on-active=5 systemctl poweroff` (see next line).
+- 2026-12-14 · P0.17 · note · Current position set to P1.1. P0.4-P0.8 (user account steps) are still open and needed before P5; P0.1-P0.3 unconfirmed; P0.18 gate stays open until they are done.
