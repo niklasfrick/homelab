@@ -19,7 +19,7 @@ This README is the short bootstrap order. The runbook has the checks, expected o
 | `scripts/install-k3s.sh` | Prerequisite checks + pinned k3s install, run on the node |
 | `scripts/k3s-state-backup.sh`, `systemd/k3s-state-backup.*` | Daily age-encrypted backup of the k3s server state to S3 (runbook P8) |
 
-The server subnet 10.97.10.0/24 and the host IPs in it are decided (D1, 2026-12-13): gateway 10.97.10.1, NAS 10.97.10.2, node 10.97.10.101, LB pool 10.97.10.200-220 (Gateway .200, S3 .201). If one changes, edit the plan's network table first, then every file that repeats the IP (`grep -rn "10.97.10" apps clusters`).
+The server subnet 10.97.10.0/24 and the host IPs in it are decided (D1, 2026-12-13): gateway 10.97.10.1, NAS 10.97.10.3, node 10.97.10.101, LB pool 10.97.10.200-220 (Gateway .200, S3 .201). If one changes, edit the plan's network table first, then every file that repeats the IP (`grep -rn "10.97.10" apps clusters`).
 
 ## Prerequisites
 

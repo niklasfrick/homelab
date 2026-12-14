@@ -97,7 +97,7 @@ Decided 2026-12-14. It replaces the first-choice hardware, which failed on 2026-
                                                  |- AIStor ObjectStore "s3" (1 server, 1 drive)
                                                  |     PVC nfs-csi-retain --NFS--+
                                                  |                               |
-                                              Synology DS213+ 10.97.10.2  <------+
+                                              Synology DS213+ 10.97.10.3  <------+
                                                  RAID 1, /volume1/k8s-csi-driver-nfs/k3s-ste-1
 ```
 
@@ -121,14 +121,14 @@ Resource budget: every new workload has a memory limit. Rough steady state is ab
 
 ## Network
 
-The server subnet **10.97.10.0/24** and the host IPs in it (gateway .1, NAS .2, node .101, LB pool .200-.220 with Gateway .200 and S3 .201) are **decided** (D1, 2026-12-13). This table is the single source: if a host IP changes, edit it here first, then every file that repeats the IP (`grep -rn "10.97.10" apps clusters`), then the DNS records.
+The server subnet **10.97.10.0/24** and the host IPs in it (gateway .1, NAS .3, node .101, LB pool .200-.220 with Gateway .200 and S3 .201) are **decided** (D1, 2026-12-13). This table is the single source: if a host IP changes, edit it here first, then every file that repeats the IP (`grep -rn "10.97.10" apps clusters`), then the DNS records.
 
 | Item | Value | Where it is used |
 | --- | --- | --- |
 | Steg supernet | 10.97.0.0/16 | UniFi; Tailscale subnet router on k3s-ste-1 |
 | Server subnet | **10.97.10.0/24** (decided) | UniFi network (VLAN DECIDE) |
 | Gateway / resolver | **10.97.10.1** | `clusters/k3s-ste-1/netplan/50-k3s-ste-1.yaml` |
-| NAS | **10.97.10.2** (`nas.ste.949x.net`) | DSM static IP or DHCP reservation; `apps/csi-driver-nfs/settings/k3s-ste-1/` |
+| NAS | **10.97.10.3** (`nas.ste.949x.net`) | DSM static IP or DHCP reservation; `apps/csi-driver-nfs/settings/k3s-ste-1/` |
 | Node k3s-ste-1 | **10.97.10.101** (`k3s-ste-1.ste.949x.net`) on `lan0` | `netplan/50-k3s-ste-1.yaml`; DSM NFS rule |
 | Cilium LB pool | **10.97.10.200-10.97.10.220** | `apps/cilium/settings/k3s-ste-1/k3s-ste-1-cilium-config-helm-values.yaml`. Must be outside the DHCP range |
 | Internal gateway | **10.97.10.200** | same file |
@@ -141,7 +141,7 @@ The server subnet **10.97.10.0/24** and the host IPs in it (gateway .1, NAS .2, 
 | --- | --- | --- |
 | `*.ste.949x.net` | A | 10.97.10.200 |
 | `s3.ste.949x.net` | A | 10.97.10.201 |
-| `nas.ste.949x.net` | A | 10.97.10.2 |
+| `nas.ste.949x.net` | A | 10.97.10.3 |
 | `k3s-ste-1.ste.949x.net` | A | 10.97.10.101 |
 
 The specific records win over the wildcard. `argocd.ste.949x.net` and `s3-console.ste.949x.net` use the wildcard.
@@ -345,7 +345,7 @@ Each one is resolved in the runbook step named and recorded here.
 
 | ID | Question | Default | Step |
 | --- | --- | --- | --- |
-| D1 | Steg host IPs and VLAN: gateway, NAS and node IPs, LB pool, DHCP range. **Decided 2026-12-13:** subnet 10.97.10.0/24, gateway .1, NAS .2, node .101, LB pool .200-.220 (Gateway .200, S3 .201) | [Network](#network) table | P0.2 |
+| D1 | Steg host IPs and VLAN: gateway, NAS and node IPs, LB pool, DHCP range. **Decided 2026-12-13, NAS changed 2026-12-14:** subnet 10.97.10.0/24, gateway .1, NAS .3 (not .2), node .101, LB pool .200-.220 (Gateway .200, S3 .201) | [Network](#network) table | P0.2 |
 | D2 | Tailscale route to Steg. **Decided 2026-12-13:** Steg advertises 10.97.0.0/16 itself (own `tailscale-operator` on k3s-ste-1), so it works without Balzers. Branch `feat/tailscale-route-steg` is not merged (kept as is). Site Magic stays the primary site-to-site path | Decided | P0.7a, P7.9 |
 | D3 | Admin user name on the node. **Decided 2026-12-13:** `niklas`, key-only SSH with the owner's ed25519 public key (imported by the installer; `bootstrap-host.sh` ensures it and turns password SSH off) | Decided | P0.2 |
 | D4 | NFS asynchronous writes on the DSM rule | Off (safer for S3 data; slower) | P2.8 |

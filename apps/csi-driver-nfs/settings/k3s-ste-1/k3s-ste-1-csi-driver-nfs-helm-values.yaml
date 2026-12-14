@@ -15,7 +15,7 @@
 storageClasses:
   - name: nfs-csi-delete
     parameters:
-      server: 10.97.10.2
+      server: 10.97.10.3
       share: /volume1/k8s-csi-driver-nfs/k3s-ste-1
       subdir: ${pvc.metadata.namespace}/${pvc.metadata.name}/${pv.metadata.name}
     reclaimPolicy: Delete
@@ -29,7 +29,7 @@ storageClasses:
       - nfsvers=4.1
   - name: nfs-csi-retain
     parameters:
-      server: 10.97.10.2
+      server: 10.97.10.3
       share: /volume1/k8s-csi-driver-nfs/k3s-ste-1
       subdir: ${pvc.metadata.namespace}/${pvc.metadata.name}/${pv.metadata.name}
     reclaimPolicy: Retain

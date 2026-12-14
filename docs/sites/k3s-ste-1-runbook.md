@@ -72,7 +72,7 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
 
 - [ ] **P0.2 DECIDE D1, D3; check OV-10** `[together]` 🔎 OV-10
   - Do:
-    1. D1: decided 2026-12-13 (subnet 10.97.10.0/24, gateway .1, NAS .2, node .101, LB pool .200-.220, Gateway .200, S3 .201; see the [network table](k3s-ste-1.md#network)). Only VLAN and DHCP range remain to confirm on site. If an IP changes: edit the plan table, then every file that repeats it (`grep -rn "10.97.10" apps clusters`).
+    1. D1: decided 2026-12-13 (subnet 10.97.10.0/24, gateway .1, NAS .3, node .101, LB pool .200-.220, Gateway .200, S3 .201; see the [network table](k3s-ste-1.md#network)). Only VLAN and DHCP range remain to confirm on site. If an IP changes: edit the plan table, then every file that repeats it (`grep -rn "10.97.10" apps clusters`).
     2. D3: decided 2026-12-13: admin user `niklas` with the owner's ed25519 key (imported by the installer in P0.11, ensured by `clusters/k3s-ste-1/scripts/bootstrap-host.sh`).
     3. OV-10: user runs `mc admin user info bal <GLOBAL_RW access key>` (alias for `s3.bal.949x.net`) and reads out the attached policy name only. That is the input for D8.
   - Expect: decisions recorded in the plan; `grep -rn "10.97.10" apps clusters` shows consistent values.
@@ -135,7 +135,7 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
   - Expect: user confirms the project exists and no machine identity has access.
 
 - [ ] **P0.8 ⚠️ Cloudflare DNS records** `[user]`
-  - Do: zone `949x.net`, DNS only (grey cloud), TTL auto: `*.ste` A 10.97.10.200, `s3.ste` A 10.97.10.201, `nas.ste` A 10.97.10.2, `k3s-ste-1.ste` A 10.97.10.101 (values from D1).
+  - Do: zone `949x.net`, DNS only (grey cloud), TTL auto: `*.ste` A 10.97.10.200, `s3.ste` A 10.97.10.201, `nas.ste` A 10.97.10.3, `k3s-ste-1.ste` A 10.97.10.101 (values from D1).
   - Expect: `for h in x.ste s3.ste nas.ste k3s-ste-1.ste; do dig +short $h.949x.net; done` prints .200, .201, .2, .101.
 
 - [x] **P0.9 Prepare the MacBook on macOS, before the wipe** `[user]`
@@ -366,7 +366,7 @@ Plan: [Network](k3s-ste-1.md#network). UniFi only.
   - Expect: a laptop on that port gets an address from the range.
 
 - [ ] **P1.3 Fixed IPs** `[user]`
-  - Do: fixed IP 10.97.10.2 for the NAS (by MAC, once it is connected in P2) and 10.97.10.101 for the node by the dock's MAC (read it from `ip -br link show lan0` on the node; it changes with the dock) (the node is static anyway; the reservation stops DHCP from handing out .101).
+  - Do: fixed IP 10.97.10.3 for the NAS (by MAC, once it is connected in P2) and 10.97.10.101 for the node by the dock's MAC (read it from `ip -br link show lan0` on the node; it changes with the dock) (the node is static anyway; the reservation stops DHCP from handing out .101).
   - Expect: both visible under Client Devices once connected.
 
 - [ ] **P1.4 Site Magic and firewall** `[user]`
@@ -417,14 +417,14 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
 
 - [ ] **P2.6 Network and hardening** `[user]`
   - Do:
-    - Control Panel > Network > Network Interface: static 10.97.10.2/24, gateway 10.97.10.1, DNS 10.97.10.1 (or keep DHCP with the P1.3 reservation). Server name `nas-ste`.
+    - Control Panel > Network > Network Interface: static 10.97.10.3/24, gateway 10.97.10.1, DNS 10.97.10.1 (or keep DHCP with the P1.3 reservation). Server name `nas-ste`.
     - Regional Options > Time: NTP server `10.97.10.1` or `pool.ntp.org`.
     - Hardware & Power > HDD Hibernation: **never**. Power recovery: restart after power failure.
     - QuickConnect off; External Access > Router Configuration / UPnP off; no port forwards.
     - Security > Firewall: enable. Rules in order: allow all from 10.97.10.101; allow 5000/5001 from 10.96.0.0/16 and 10.97.10.0/24; deny all.
     - Security > Account: auto block on; disable the built-in `admin` account.
     - File Services: turn off AFP and anything not needed.
-  - Expect: from Balzers, `dig +short nas.ste.949x.net` prints 10.97.10.2 and DSM loads at `https://10.97.10.2:5001` (`nc -vz nas.ste.949x.net 5001`). No ping from Balzers: the DSM firewall drops ICMP from everything but the node (the node pings the NAS in P3.2).
+  - Expect: from Balzers, `dig +short nas.ste.949x.net` prints 10.97.10.3 and DSM loads at `https://10.97.10.3:5001` (`nc -vz nas.ste.949x.net 5001`). No ping from Balzers: the DSM firewall drops ICMP from everything but the node (the node pings the NAS in P3.2).
 
 - [ ] **P2.7 Shared folder** `[user]`
   - Do: Control Panel > Shared Folder > Create `k8s-csi-driver-nfs` on volume1, hide in Network Places, **recycle bin off**, no encryption. Then File Station: create the sub-folder `k8s-csi-driver-nfs/k3s-ste-1`.
@@ -470,7 +470,7 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
   - Do:
     ```bash
     ssh-keygen -R k3s-ste-1.ste.949x.net; ssh $NODE 'hostname -f; ip -4 -br addr show lan0; ip route | head -2; \
-      timedatectl | grep synchronized; ping -c2 10.96.10.2; ping -c2 10.97.10.2; \
+      timedatectl | grep synchronized; ping -c2 10.96.10.2; ping -c2 10.97.10.3; \
       resolvectl domain lan0; getent hosts github.com'
     ```
   - Expect: `k3s-ste-1.ste.949x.net`, `10.97.10.101/24`, default via 10.97.10.1, clock synchronized, both pings answer, no search domain on `lan0`, `github.com` resolves to a public IP (not 10.97.10.200).
@@ -479,7 +479,7 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
 - [ ] **P3.3 NFS mount test** `[agent]`
   - Do:
     ```bash
-    ssh $NODE 'sudo mkdir -p /mnt/nfstest && sudo mount -t nfs -o nfsvers=4.1,hard 10.97.10.2:/volume1/k8s-csi-driver-nfs/k3s-ste-1 /mnt/nfstest && \
+    ssh $NODE 'sudo mkdir -p /mnt/nfstest && sudo mount -t nfs -o nfsvers=4.1,hard 10.97.10.3:/volume1/k8s-csi-driver-nfs/k3s-ste-1 /mnt/nfstest && \
       sudo dd if=/dev/zero of=/mnt/nfstest/ddtest bs=1M count=1024 oflag=direct status=progress && \
       sudo dd if=/mnt/nfstest/ddtest of=/dev/null bs=1M iflag=direct status=progress && \
       sudo rm /mnt/nfstest/ddtest && sudo umount /mnt/nfstest'
@@ -823,3 +823,4 @@ Format: `- YYYY-MM-DD · <step ID> · <done|partial|decision|deviation|follow-up
 - 2026-12-14 · P0.15 · done · Node at 10.96.20.189 (UniFi fixed IP), fresh boot. `install-k3s.sh` via `systemd-run --unit=install-k3s`: 8 `ok` lines, k3s v1.36.7+k3s1, `Result=success`. Cilium 1.20.5 (`ver cilium`). containerd config has no CNI dirs (defaults). Node `Ready`, INTERNAL-IP 10.96.20.189, kernel 7.0.0-48-generic, containerd 2.3.7-k3s1.36. `/etc/cni/net.d/05-cilium.conflist` (only file). `cilium-dbg status --brief`: `OK`; `KubeProxyReplacement: True [lan0 10.96.20.189 ... (Direct Routing)]`; `Encryption: Wireguard [NodeEncryption: Disabled, cilium_wg0 ...]`; `Routing: Tunnel [vxlan]`; `Devices: [lan0]`; `EnableL2Announcements: true`. After 7.5 min: cilium, cilium-envoy, cilium-operator, coredns, metrics-server, hubble-relay Running, 0 restarts. Pod `nslookup github.com` via 10.32.0.10: 74.161.79.192; pod `wget ifconfig.me` 80.248.194.53, HTTPS to github.com ok. `lan0` still UP at .189, SSH fine, `lan0-watchdog.timer` active, 0 `unhealthy` lines, no USB resets or link flaps after boot. `kubectl top node`: 254m CPU (3 %), 1035Mi (7 %); `free`: 1.7G used, 13.7G available. Package 52-72 °C, fans about 2000-2160 RPM. OV-1 and OV-9 confirmed (plan). k3s + Cilium left installed for P0.17.
 - 2026-12-14 · P0.14 · done · Lid test PASSED (lid closed 2.5 min, no suspend, CPU 47-48 °C); battery 347 cycles, 87.4 % capacity (P0.9, plan Risks). P0.9-P0.12 ticked (done during the install), P0.1-P0.8 stay open (not confirmed).
 - 2026-12-14 · P0.14 · fix · Review fixes in `bootstrap-host.sh`: `lan0-watchdog.sh` fails closed (state not writable or unreadable: log `not rebooting`, exit 0), caps 3 reboots/h and 6/24 h (history pruned to 24 h), capped state logged once per hour (`/run/lan0-watchdog.capped`), stdout only (no double logging), escalation to `systemctl reboot --force` and then `--force --force` when the host is still up 5 min after a requested reboot (`/run/lan0-watchdog.requested`), new overrides `ESCALATE_AFTER`, `CAPPED_FILE`, `REQUESTED_FILE`; no `cmd | grep -q` under pipefail; wait up to 10 min for running apt-daily jobs; timer restarted when its unit file changes. Run `bootstrap-host-7`: 1 change (`wrote /usr/local/sbin/lan0-watchdog.sh`), `bootstrap done`; `bootstrap-host-8`: `changes: 0`. Dry runs (`DRYRUN=1`, `IFACE=doesnotexist`, temp state paths): `REBOOTS_FILE=/proc/lan0-wd-test/reboots` -> `state ... not writable: not rebooting`; empty history -> `would reboot`; 3 in the last hour -> capped, logged once (second run silent); 6 in 24 h -> capped; 5 in 24 h -> `would reboot`; entry older than 24 h pruned; garbage lines ignored; request 400 s old at level 0/1 -> `would run systemctl reboot --force` / `--force --force`; request 10 s old -> silent. Real run on `lan0`: healthy, silent, no `/run` state; timer active. P7.7 step 3 added (dock power cut with MinIO on NFS).
+- 2026-12-14 · D1 · decision · Steg NAS IP changed from 10.97.10.2 to 10.97.10.3 (user decision; 10.97.10.2 is not assigned to anything, its use by other devices is unknown). NAS stays in the server network 10.97.10.0/24. D1 updated; plan, README, runbook and csi-driver-nfs `server:` now use 10.97.10.3.
