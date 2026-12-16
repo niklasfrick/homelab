@@ -11,7 +11,7 @@ This README is the short bootstrap order. The runbook has the checks, expected o
 
 | Path | Purpose |
 | --- | --- |
-| `scripts/bootstrap-host.sh` | Idempotent host setup after the Ubuntu install: NTP wait, upgrade with apt timers paused, packages, sysctl/journald/networkd drop-ins, key-only SSH, lid ignored, sleep masked, mbpfan, upower power-off on critical battery, swap and Wi-Fi off, `lan0-watchdog` timer (reboots after 300 s without `lan0`, capped at 3/h and 6/24 h), ModemManager purged and masked (runbook P0.14) |
+| `scripts/bootstrap-host.sh` | Idempotent host setup after the Ubuntu install: NTP wait, upgrade with apt timers paused, packages, sysctl/journald/networkd drop-ins, key-only SSH, lid ignored, sleep masked, mbpfan, upower power-off on critical battery, swap and Wi-Fi off, `lan0-watchdog` timer (reboots after 300 s without `lan0`, capped at 3/h and 6/24 h), ModemManager purged and masked, pinned age release binary in `/usr/local/bin` instead of apt `age` (PQ backup recipient needs >= 1.3) (runbook P0.14) |
 | `netplan/50-k3s-ste-1.yaml` | Static 10.97.10.101 on the USB NIC, matched by kernel driver (`r8152`, `r8153_ecm`, `ax88179_178a`, not by name) and renamed to `lan0` (runbook P0.17) |
 | `netplan/50-k3s-ste-1-dhcp.yaml` | Same match and name, DHCP: Balzers dry run (runbook P0.13) |
 | `k3s/config.yaml` | k3s server config, installed as `/etc/rancher/k3s/config.yaml` |

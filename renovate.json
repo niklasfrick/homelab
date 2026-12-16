@@ -32,6 +32,12 @@
       "automerge": false
     },
     {
+      "description": "age release binary for k3s-ste-1 (clusters/k3s-ste-1/scripts/bootstrap-host.sh): no automerge. Renovate only bumps AGE_VERSION; update AGE_SHA256_AMD64 by hand on the PR branch (SHA-256 of age-<version>-linux-amd64.tar.gz, check the release asset digest), otherwise the script fails with a checksum mismatch.",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["FiloSottile/age"],
+      "automerge": false
+    },
+    {
       "description": "MinIO AIStor charts and images (k3s-ste-1, remote Steg site, auto-synced by Argo CD): review every update, no automerge.",
       "matchPackageNames": ["aistor-operator", "aistor-objectstore", "quay.io/minio/aistor/**"],
       "automerge": false
@@ -71,10 +77,12 @@
       "customType": "regex",
       "datasourceTemplate": "github-releases",
       "managerFilePatterns": [
-        "**/*.yaml"
+        "**/*.yaml",
+        "**/*.sh"
       ],
       "matchStrings": [
-        "(?<fieldName>\\w+):\\s*\"?(?<currentValue>v?[\\w\\.\\-\\+]+)\"?\\s*#\\s*renovate:github-releases depName=(?<depName>\\S+)"
+        "(?<fieldName>\\w+):\\s*\"?(?<currentValue>v?[\\w\\.\\-\\+]+)\"?\\s*#\\s*renovate:github-releases depName=(?<depName>\\S+)",
+        "(?<fieldName>\\w+)=\"?(?<currentValue>v?[\\w\\.\\-\\+]+)\"?\\s*#\\s*renovate:github-releases depName=(?<depName>\\S+)"
       ]
     }
   ]

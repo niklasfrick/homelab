@@ -8,9 +8,11 @@
 # record, and a remote site should still mount its storage when the
 # internet link is down.
 #
-# DS213+ tops out at DSM 6.2 (no DSM 7). Mount with NFSv4.1 if DSM offers it
-# (runbook P2 records the answer). Otherwise switch both classes to
-# `nfsvers=4` (4.0) or, as a last resort, `nfsvers=3`.
+# DS213+ tops out at DSM 6.2 (no DSM 7). DSM 6.2.4 offers NFSv4.0 at most, but
+# v4.0 uses name-based idmapping (all files show as nobody, chown fails with
+# EINVAL). Both classes therefore mount with `nfsvers=3` (numeric uids; locks
+# via NLM), no `nolock` (plan D5, re-decided 2026-12-16). The server caps
+# rsize/wsize at 131072.
 
 storageClasses:
   - name: nfs-csi-delete
@@ -24,9 +26,9 @@ storageClasses:
       - noatime
       - nodiratime
       - hard
-      - rsize=262144
-      - wsize=262144
-      - nfsvers=4.1
+      - rsize=131072
+      - wsize=131072
+      - nfsvers=3
   - name: nfs-csi-retain
     parameters:
       server: 10.97.10.3
@@ -38,6 +40,6 @@ storageClasses:
       - noatime
       - nodiratime
       - hard
-      - rsize=262144
-      - wsize=262144
-      - nfsvers=4.1
+      - rsize=131072
+      - wsize=131072
+      - nfsvers=3

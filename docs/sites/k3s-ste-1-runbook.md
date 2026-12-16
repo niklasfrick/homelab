@@ -4,7 +4,7 @@ Execution layer for the plan [`k3s-ste-1.md`](k3s-ste-1.md). The plan says what 
 
 ## Current position
 
-➡️ **Next: P0.16 (merge the values to `main`, together), then P0.17 (reset the dry run, static Steg netplan, together). P0.4-P0.8 (Infisical identity and S3 secrets, AIStor license, GitHub OAuth, Tailscale OAuth and route, offline project, Cloudflare DNS) are open `[user]` steps that must be done before P5. P0.1-P0.3 are not confirmed either. P0.9-P0.15 done 2026-12-14; k3s + Cilium are still installed on the node (10.96.20.189, UniFi fixed IP) until P0.17.**
+➡️ **Next: P3 (P3.1, P3.2, gate) and the k3s install (P4). Phase 2 done 2026-12-16 (P2.10 deferred; P3.3 NFS test done, NFSv3). P1.5 passed 2026-12-16 after the Steg/Balzers firewall policies were added (P1.4); P1.7 gate still open for the DHCP range check. P0.1-P0.3 are not confirmed; the account steps P0.4-P0.7b were confirmed by the user 2026-12-16 (unverified until P5.3). P0.9-P0.17 done 2026-12-14; P0.8 (UniFi DNS records) done 2026-12-15. P0.18 (Phase 0 gate) waits on P0.1-P0.3.**
 ⏳ **Waiting (deferred steps that are due later):** none
 
 ---
@@ -96,11 +96,11 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
   - Expect: cilium-config identical for omni-local and zendo. argocd-apps differs only in the shared `infra` AppProject (`https://helm.min.io/` and the two aistor namespaces added). k3s-ste-1 renders 9 Applications: aistor-objectstore, aistor-operator, argocd, cert-manager, cilium, csi-driver-nfs, external-secrets, gateway-api-crds, tailscale-operator.
   - If not: fix before anything reaches `main`.
 
-- [ ] **P0.4 Infisical machine identity** `[user]`
+- [x] **P0.4 Infisical machine identity** `[user]` (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
   - Do (Infisical UI, eu.infisical.com): Organization > Access Control > Identities > Create identity `k3s-ste-1`, auth method Universal Auth. Add it to project `homelab` with a read-only role on env `prod`. Create a client secret. Store client ID and secret in Infisical at `/infisical/K3S_STE_1_INFISICAL_CLIENT_ID` and `/infisical/K3S_STE_1_INFISICAL_CLIENT_SECRET`.
   - Expect: user confirms. Agent sees nothing secret.
 
-- [ ] **P0.5 Infisical S3 secrets** `[user]`
+- [x] **P0.5 Infisical S3 secrets** `[user]` (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
   - Do: create folder `/minio-aistor-s3-ste` in project homelab, env prod, with:
 
     | Key | Value |
@@ -113,30 +113,31 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
 
   - Expect: user confirms the five keys exist (the license may still be empty).
 
-- [ ] **P0.6 AIStor Free license** `[user]` 🔎 OV-7 (part)
+- [x] **P0.6 AIStor Free license** `[user]` 🔎 OV-7 (part) (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
   - Do: sign up for AIStor Free at https://min.io/pricing (SUBNET account). Download the license file (a JWT). Paste its content into `/minio-aistor-s3-ste/K3S_STE_1_AISTOR_LICENSE`. Note the expiry date shown in SUBNET.
   - Expect: user confirms; expiry date logged.
 
-- [ ] **P0.7 GitHub OAuth app for Argo CD** `[user]`
+- [x] **P0.7 GitHub OAuth app for Argo CD** `[user]` (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
   - Do: GitHub > Settings > Developer settings > OAuth Apps > New. Name `Argo CD k3s-ste-1`, homepage `https://argocd.ste.949x.net`, callback `https://argocd.ste.949x.net/api/dex/callback`. Generate a client secret. Store in Infisical `/argocd/K3S_STE_1_GITHUB_OIDC_CLIENT_ID` and `/argocd/K3S_STE_1_GITHUB_OIDC_CLIENT_SECRET`.
   - Expect: user confirms.
 
-- [ ] **P0.7a Tailscale OAuth client and route** `[user]`
-  - Context: D2 decided 2026-12-13: Steg advertises 10.97.0.0/16 itself via its own `tailscale-operator` (Connector `k3s-ste-1-local-networks-subnet-router`), so it works when Balzers is down. The UniFi Site Magic mesh stays the primary site-to-site path.
+- [x] **P0.7a Tailscale OAuth client and route** `[user]` (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
+  - Context: D2 (corrected 2026-12-16): Steg advertises 10.97.0.0/16 from its own `tailscale-operator` (Connector `k3s-ste-1-local-networks-subnet-router`). omni-local and zendo already advertise the same prefix, and Tailscale keeps one primary router per prefix (the oldest-connected one), so the Balzers Connectors stay primary (Tailscale to Balzers to Site Magic to Steg) and the k3s-ste-1 Connector is the failover when the Balzers routers are offline. It works either way. The UniFi Site Magic mesh stays the site-to-site path.
   - Do (user):
-    1. Tailscale admin console > Settings > OAuth clients: create a client for k3s-ste-1 with the same scopes and tags as the existing clusters' operator clients (omni-local, zendo; compare their `tag:` entries and ACL `tagOwners`).
+    1. Tailscale admin console > Settings > OAuth clients: create a client for k3s-ste-1 with scopes **Devices Core**, **Auth Keys** and **Services** (all write) and tag `tag:k8s-operator` (same as the existing clusters' operator clients; compare ACL `tagOwners`).
     2. Store client ID and secret in Infisical (project `homelab`, env `prod`) at `/tailscale/K3S_STE_1_TS_OPERATOR_CLIENT_ID` and `/tailscale/K3S_STE_1_TS_OPERATOR_CLIENT_SECRET`.
-    3. After the Connector is up (P6), approve the advertised route 10.97.0.0/16 in the admin console (Machines > `k3s-ste-1-local-networks-subnet-router` > Edit route settings), or add it to `autoApprovers.routes` in the tailnet policy beforehand.
+    3. Route approval: either `autoApprovers` in the tailnet policy beforehand, `"routes": {"10.97.0.0/16": ["tag:k8s"]}`, or approve by hand after P6 (Machines > `k3s-ste-1-local-networks-subnet-router` > Edit route settings). The prefix is already advertised and approved for the Balzers Connectors, so this one may show as a second (standby) router for the same route.
   - Expect: user confirms. Agent sees nothing secret. Do not merge branch `feat/tailscale-route-steg`.
 
-- [ ] **P0.7b Infisical offline project for the age key** `[user]`
+- [x] **P0.7b Infisical offline project for the age key** `[user]` (done 2026-12-16)
   - Context: accepted 2026-12-13. The cluster identities read all of `homelab`/`prod`, so the backup age private key must live elsewhere.
   - Do (user): create a separate Infisical project (or environment) that no machine identity can read, with folder `/k3s-ste-1-offline`. The key itself is stored there in P8.2.
   - Expect: user confirms the project exists and no machine identity has access.
+  - Result 2026-12-16: project `k3s-ste-1-offline` exists. The user already generated the age key pair; the private key is stored there as `K3S_STE_1_STATE_BACKUP_AGE_KEY` (the agent never reads it). The recipient is a **post-quantum hybrid** (`age1pq1...`, ML-KEM), recorded in the plan's [State backup protection](k3s-ste-1.md#state-backup-protection) table. It needs **age >= 1.3** (encrypt on the node and decrypt on the laptop): Ubuntu 26.04 ships age 1.2.1, which fails with `pq plugin: couldn't start plugin: exec: "age-plugin-pq"`. Resolved 2026-12-16 (decision B, keep the PQ recipient): `bootstrap-host.sh` purges the apt `age` and installs the pinned GitHub release (`AGE_VERSION`, v1.4.0, SHA-256-checked) to `/usr/local/bin`.
 
-- [ ] **P0.8 ⚠️ Cloudflare DNS records** `[user]`
-  - Do: zone `949x.net`, DNS only (grey cloud), TTL auto: `*.ste` A 10.97.10.200, `s3.ste` A 10.97.10.201, `nas.ste` A 10.97.10.3, `k3s-ste-1.ste` A 10.97.10.101 (values from D1).
-  - Expect: `for h in x.ste s3.ste nas.ste k3s-ste-1.ste; do dig +short $h.949x.net; done` prints .200, .201, .2, .101.
+- [x] **P0.8 ⚠️ UniFi DNS records** `[user]` (done 2026-12-15)
+  - Do: UniFi Network > Settings > Policy Table > DNS records (the gateway 10.97.10.1 is the DHCP-provided resolver): `*.ste.949x.net` A 10.97.10.200, `s3.ste.949x.net` A 10.97.10.201, `nas.ste.949x.net` A 10.97.10.3, `k3s-ste-1.ste.949x.net` A 10.97.10.101 (values from D1). If UniFi rejects the wildcard, add `argocd.ste` and `s3-console.ste` → 10.97.10.200 instead.
+  - Expect: `for h in x.ste s3.ste nas.ste k3s-ste-1.ste; do dig +short $h.949x.net; done` prints .200, .201, .3, .101 (run from a host that uses the UniFi resolver).
 
 - [x] **P0.9 Prepare the MacBook on macOS, before the wipe** `[user]`
   - Do (on the MacBook, still on macOS):
@@ -249,7 +250,7 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
   - If the node is unreachable after the reboot: on the console (USB keyboard, password from P0.11) run `ip -br link` (is the adapter still `enx...`? then the match did not apply: check its driver with `udevadm info /sys/class/net/enx* | grep ID_NET_DRIVER` against the netplan `driver:` list, and that the file is valid), restore with `sudo rm /etc/netplan/50-k3s-ste-1.yaml && sudo cp -a /root/netplan-installer/. /etc/netplan/ && sudo netplan apply`, fix the repo file, repeat.
 
 - [x] **P0.14 Host bootstrap** `[agent]`
-  - Context: [`bootstrap-host.sh`](../../clusters/k3s-ste-1/scripts/bootstrap-host.sh) replaces the former cloud-init user-data. It waits for NTP, pauses the apt timers, upgrades and installs the packages, writes the sysctl/journald/networkd/logind/sshd/modprobe drop-ins, masks the sleep targets, starts `mbpfan` and `upower` (power off at 10 % battery), removes swap, disables Wi-Fi, installs the `lan0-watchdog` script, service and timer, purges and masks ModemManager, and re-enables the apt timers. Idempotent.
+  - Context: [`bootstrap-host.sh`](../../clusters/k3s-ste-1/scripts/bootstrap-host.sh) replaces the former cloud-init user-data. It waits for NTP, pauses the apt timers, upgrades and installs the packages, writes the sysctl/journald/networkd/logind/sshd/modprobe drop-ins, masks the sleep targets, starts `mbpfan` and `upower` (power off at 10 % battery), removes swap, disables Wi-Fi, installs the `lan0-watchdog` script, service and timer, purges and masks ModemManager, purges the apt `age` and installs the pinned age release binary to `/usr/local/bin` (needed for the PQ backup recipient, P8.2), and re-enables the apt timers. Idempotent.
   - Run it in a transient systemd unit, never in the SSH session: the upgrade restarts udev/systemd and can briefly drop the network, and a dropped SSH session would kill the script halfway (2026-12-14). The script prints a `NOTE` when started outside a unit.
   - Do:
     ```bash
@@ -312,12 +313,12 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
   - If Cilium does not list `lan0` as a device: check `ip -br link` and the `devices` value; stop and fix before travel.
   - If `cilium-envoy` crash-loops: read its logs, stop and agree with the user (options: `envoy.enabled: false`, see Day 2; or Ubuntu 24.04 as the plan's fallback).
 
-- [ ] **P0.16 DECIDE D11: get the values to `main`** `[together]`
+- [x] **P0.16 DECIDE D11: get the values to `main`** `[together]`
   - Context: Argo CD tracks the default branch. The k3s-ste-1 values must be on `main` before P5.4. The change to existing clusters is only the `infra` AppProject addition (P0.3).
   - Do: once the user approves, commit (Conventional Commits, e.g. `feat(k3s-ste-1): add Steg site cluster and AIStor S3 target`), push, open a PR, merge. Confirm each push/merge.
   - Expect: PR merged; Argo CD on omni-local and zendo stays Synced (the AppProject change applies cleanly).
 
-- [ ] **P0.17 Reset the dry run and set the static Steg network** `[together]`
+- [x] **P0.17 Reset the dry run and set the static Steg network** `[together]`
   - Do (agent, still in Balzers on the DHCP IP):
     ```bash
     ssh $NODE 'sudo ip link delete cilium_host; sudo ip link delete cilium_net; sudo ip link delete cilium_vxlan; \
@@ -358,11 +359,11 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
 Plan: [Network](k3s-ste-1.md#network). UniFi only.
 
 - [ ] **P1.1 Server network** `[user]`
-  - Do: UniFi Network (Steg site) > Settings > Networks > New: name `ste-servers`, gateway/subnet `10.97.10.1/24`, VLAN per D1, DHCP server on, range per D1 (default `10.97.10.21-10.97.10.99`), DNS: gateway.
+  - Do: UniFi Network (Steg site) > Settings > Networks > New: name `Server`, gateway/subnet `10.97.10.1/24`, VLAN per D1, DHCP server on, range per D1 (default `10.97.10.21-10.97.10.99`), DNS: gateway.
   - Expect: network exists; the DHCP range excludes .1-.20, .100-.120 and .200-.220.
 
 - [ ] **P1.2 Switch ports** `[user]`
-  - Do: put the ports for the node and the NAS on `ste-servers` (native/untagged).
+  - Do: put the ports for the node and the NAS on `Server` (native/untagged).
   - Expect: a laptop on that port gets an address from the range.
 
 - [ ] **P1.3 Fixed IPs** `[user]`
@@ -370,19 +371,24 @@ Plan: [Network](k3s-ste-1.md#network). UniFi only.
   - Expect: both visible under Client Devices once connected.
 
 - [ ] **P1.4 Site Magic and firewall** `[user]`
-  - Do: UniFi Site Manager > Site Magic: both sites connected and `ste-servers` included in the routed networks. Firewall: allow Balzers networks to `ste-servers`: ICMP (P1.5 pings), TCP 22 (SSH to the node), 80 (Gateway http-to-https redirect, tested in P4.4), 443 (Gateway), 5001 (DSM), 6443 (k3s API), 9000 (S3); add TCP 9443 only if D10 picks `s3Service.exposeConsole` (Console on 10.97.10.201:9443, P7.6). And `ste-servers` to Balzers (TCP 9000 to `s3.bal`, 443 outbound).
+  - Do: UniFi Site Manager > Site Magic: both sites connected and `Server` (10.97.10.0/24) included in the routed networks. The UniFi zone-based firewall puts the Server network in its own zone "Server" with isolation on, so Site Magic alone is not enough: traffic needs explicit policies on both consoles. Created via the UniFi API on 2026-12-15 (user approved), deliberately only for the node IP and only to the Balzers NAS:
+    - Steg: `allow-steg-server-to-bal-s3` (Server 10.97.10.101 to Vpn group host-bal-nas 10.96.10.2, TCP 9000, index 10000) and `allow-steg-server-to-bal-icmp` (ICMP, index 10001).
+    - Balzers: `allow-steg-server-to-nas-s3` (Vpn 10.97.10.101 to Server group host-nas 10.96.10.2, TCP 9000, index 10005) and `allow-steg-server-to-nas-icmp` (ICMP, index 10006). Balzers previously allowed only Steg Internal 10.97.20.0/24 sources, and `block-steg-to-internal` (Vpn to Internal, net-steg 10.97.0.0/16) blocks the rest.
+    - Steg servers have no access to Balzers Internal.
+    - Still to allow Balzers networks to `Server` as needed later: TCP 22 (SSH to the node), 80 (Gateway http-to-https redirect, tested in P4.4), 443 (Gateway), 5001 (DSM), 6443 (k3s API), 9000 (S3); add TCP 9443 only if D10 picks `s3Service.exposeConsole` (Console on 10.97.10.201:9443, P7.6).
   - Expect: Site Magic shows the tunnel up with 10.97.10.0/24 listed.
 
-- [ ] **P1.5 Routing check, both directions** `[together]` 🔎 OV-8 (part)
-  - Do: from a Balzers machine: `ping -c3 10.97.10.1` and `traceroute 10.97.10.1`. From a laptop on `ste-servers`: `ping -c3 10.96.10.2`, `curl -sI https://s3.bal.949x.net:9000/minio/health/live`.
+- [x] **P1.5 Routing check, both directions** `[together]` 🔎 OV-8 (part) (passed 2026-12-16; the 2026-12-15 failure was the UniFi zone-based firewall on both consoles, not Site Magic, fixed in P1.4)
+  - Do: from a Balzers machine: `ping -c3 10.97.10.1` and `traceroute 10.97.10.1`. From a laptop on `Server`: `ping -c3 10.96.10.2`, `curl -sI https://s3.bal.949x.net:9000/minio/health/live`.
+  - Result 2026-12-16 (from the node 10.97.10.101): `nc 10.96.10.2 9000` ok, `https://s3.bal.949x.net:9000/minio/health/live` 200, ping 10.96.10.2 ok.
   - Expect: replies both ways; the traceroute goes through the Site Magic tunnel, not the internet.
   - If not: check that the Site Magic network list includes both subnets and the firewall rules; nothing later works without this.
 
 - [ ] **P1.6 Tailscale route (D2, decided)** `[agent]`
-  - Context: decided 2026-12-13: Steg advertises 10.97.0.0/16 from its own k3s-ste-1 Tailscale Connector (P0.7a, verified in P7.9). Branch `feat/tailscale-route-steg` is not merged. Site Magic stays the primary site-to-site path. Nothing to do here.
+  - Context: decided 2026-12-13: k3s-ste-1 advertises 10.97.0.0/16 from its own Tailscale Connector (P0.7a, verified in P7.9) as the **failover** route: omni-local and zendo already advertise the same prefix and stay primary (oldest-connected router wins), so normal traffic goes Tailscale to Balzers to Site Magic to Steg. Corrected 2026-12-16 (earlier text assumed Steg primary). Branch `feat/tailscale-route-steg` is not merged. Nothing to do here.
 
 - [ ] **P1.7 GATE Phase 1** `[together]`
-  - Gate: [ ] `ste-servers` exists with the right DHCP range · [ ] routing works both ways (P1.5).
+  - Gate: [ ] `Server` exists with the right DHCP range · [ ] routing works both ways (P1.5).
 
 ---
 
@@ -390,11 +396,11 @@ Plan: [Network](k3s-ste-1.md#network). UniFi only.
 
 Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decision). DSM 6.2 menu names are given; minor wording can differ.
 
-- [ ] **P2.1 Inventory before the wipe** `[user]` 🔎 OV-2 (part), OV-3 (part)
-  - Do: connect the NAS to `ste-servers`. Open `http://<nas-ip>:5000` (or find it with Synology Assistant / `find.synology.com`). Note: Control Panel > Info Center: model, DSM version and build. Storage Manager > HDD/SSD: model, capacity and health of each disk. Make sure nothing on it is still needed.
+- [x] **P2.1 Inventory before the wipe** `[user]` 🔎 OV-2 (part), OV-3 (part) (done 2026-12-15, DSM 6.2.4-25556 Update 9)
+  - Do: connect the NAS to `Server`. Open `http://<nas-ip>:5000` (or find it with Synology Assistant / `find.synology.com`). Note: Control Panel > Info Center: model, DSM version and build. Storage Manager > HDD/SSD: model, capacity and health of each disk. Make sure nothing on it is still needed.
   - Expect: DSM version, disk models and sizes logged. The owner confirms the data can go.
 
-- [ ] **P2.2 ⚠️ Full wipe and fresh DSM** `[user]` 🔎 OV-2
+- [x] **P2.2 ⚠️ Full wipe and fresh DSM** `[user]` 🔎 OV-2 (done 2026-12-15, DSM 6.2.4-25556 Update 9; OV-2 answered)
   - Do:
     1. Download the latest DSM 6.2.4 `.pat` for the **DS213+** from Synology's download centre (Archive). Note the build.
     2. If DSM is reachable: Control Panel > Update & Restore > System Reset (Reset tab) > **Erase all data**. Confirm with the admin password. The NAS reboots into "not installed".
@@ -403,34 +409,35 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
   - Expect: DSM 6.2.4 running, no volume (or the old volume deleted). Record the exact DSM version as OV-2. Expected: no DSM 7 offer for this model.
   - If not: if the Web Assistant offers only "Reinstall" (keeps data), finish it, then delete the pool by hand (step 3).
 
-- [ ] **P2.3 SMART extended test** `[user]` 🔎 OV-3
-  - Do: Storage Manager > HDD/SSD > each disk > Health Info > S.M.A.R.T. > **Extended test** (several hours for 2 TB; both can run at once). Afterwards note per disk: model, capacity, power-on hours (9), reallocated sectors (5), pending sectors (197), offline uncorrectable (198), UDMA CRC errors (199), test result.
+- [x] **P2.3 SMART extended test** `[user]` 🔎 OV-3 (done 2026-12-16: both extended tests passed, "all good" per the owner; disk models and attributes were not recorded)
+  - Do: Storage Manager > HDD/SSD > each disk > Health Info > S.M.A.R.T. > **Extended test** (several hours for 3 TB; both can run at once). Afterwards note per disk: model, capacity, power-on hours (9), reallocated sectors (5), pending sectors (197), offline uncorrectable (198), UDMA CRC errors (199), test result.
   - Expect: both tests "Normal"; attributes logged as OV-3.
 
-- [ ] **P2.4 DECIDE D12: are the disks fit?** `[together]`
+- [x] **P2.4 DECIDE D12: are the disks fit?** `[together]` (decided 2026-12-16: use both disks)
   - Do: compare P2.3 with D12's default threshold (replace on any reallocated/pending/uncorrectable sector or a failed test).
   - Expect: go with both disks, or the user replaces disks (then repeat P2.3 for the new ones).
 
-- [ ] **P2.5 Storage pool and volume** `[user]`
+- [x] **P2.5 Storage pool and volume** `[user]` (done 2026-12-16, RAID 1 ext4 `volume1`, 2.7 TB usable; disks are about 3 TB each)
   - Do: Storage Manager > Storage Pool > Create: RAID type **RAID 1** (or SHR, same with two equal disks), both disks, run the disk check (optional, slow). Then Volume > Create on that pool, file system **ext4** (the only option on this model), all space. Name stays `volume1`.
-  - Expect: `volume1` healthy, size logged. Agent: if the usable size differs from 1800Gi, update `size` in `apps/aistor/settings/k3s-ste-1/k3s-ste-1-aistor-objectstore-helm-values.yaml` (cosmetic, NFS does not enforce it) via the normal PR path.
+  - Expect: `volume1` healthy, size logged. Agent: usable size 2.7 TB; AIStor `size` set to 2400Gi (done 2026-12-16). If it ever differs, update `size` in `apps/aistor/settings/k3s-ste-1/k3s-ste-1-aistor-objectstore-helm-values.yaml` (cosmetic, NFS does not enforce it) via the normal PR path.
 
-- [ ] **P2.6 Network and hardening** `[user]`
+- [x] **P2.6 Network and hardening** `[user]` (done 2026-12-15; the DSM firewall was left disabled by owner choice)
   - Do:
     - Control Panel > Network > Network Interface: static 10.97.10.3/24, gateway 10.97.10.1, DNS 10.97.10.1 (or keep DHCP with the P1.3 reservation). Server name `nas-ste`.
     - Regional Options > Time: NTP server `10.97.10.1` or `pool.ntp.org`.
     - Hardware & Power > HDD Hibernation: **never**. Power recovery: restart after power failure.
     - QuickConnect off; External Access > Router Configuration / UPnP off; no port forwards.
-    - Security > Firewall: enable. Rules in order: allow all from 10.97.10.101; allow 5000/5001 from 10.96.0.0/16 and 10.97.10.0/24; deny all.
+    - Security > Firewall: not enabled. The owner chose to keep the DSM firewall disabled (2026-12-15); the NFS rule limited to 10.97.10.101 and the UniFi zone policies are the access control.
     - Security > Account: auto block on; disable the built-in `admin` account.
     - File Services: turn off AFP and anything not needed.
-  - Expect: from Balzers, `dig +short nas.ste.949x.net` prints 10.97.10.3 and DSM loads at `https://10.97.10.3:5001` (`nc -vz nas.ste.949x.net 5001`). No ping from Balzers: the DSM firewall drops ICMP from everything but the node (the node pings the NAS in P3.2).
+  - Expect: from Balzers, `dig +short nas.ste.949x.net` prints 10.97.10.3 and DSM loads at `https://10.97.10.3:5001` (`nc -vz nas.ste.949x.net 5001`). Ping from Balzers is not a check here: the UniFi zone policies decide what reaches the NAS (the node pings the NAS in P3.2).
 
-- [ ] **P2.7 Shared folder** `[user]`
+- [x] **P2.7 Shared folder** `[user]` (done 2026-12-16, share and sub-folder created; Everyone RW ACL set)
   - Do: Control Panel > Shared Folder > Create `k8s-csi-driver-nfs` on volume1, hide in Network Places, **recycle bin off**, no encryption. Then File Station: create the sub-folder `k8s-csi-driver-nfs/k3s-ste-1`.
-  - Expect: folder and sub-folder exist.
+  - Synology ACL: DSM shared folders use Synology ACLs. A uid without a DSM user (uid 1000) got EACCES even with POSIX 2775. Fix: File Station > `k8s-csi-driver-nfs` > Properties > Permission > add **Everyone: Allow Read & Write**, applied to the folder, sub-folders and files. Keep SMB access to this share off; the NFS rule (host 10.97.10.101 only) is the access control.
+  - Expect: folder and sub-folder exist; uid 1000 can write.
 
-- [ ] **P2.8 NFS permission rule; DECIDE D4** `[user]`
+- [x] **P2.8 NFS permission rule; DECIDE D4** `[user]` (done 2026-12-16, mount path `/volume1/k8s-csi-driver-nfs`; D4 decided: async off)
   - Do: Shared Folder > `k8s-csi-driver-nfs` > Edit > NFS Permissions > Create:
 
     | Field | Value |
@@ -446,23 +453,23 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
     Note the mount path shown at the bottom of the dialog.
   - Expect: mount path `/volume1/k8s-csi-driver-nfs` (matches the csi-driver-nfs values).
 
-- [ ] **P2.9 Enable NFS; DECIDE D5** `[user]` 🔎 OV-2
+- [x] **P2.9 Enable NFS; DECIDE D5** `[user]` 🔎 OV-2 (v4.0 max; D5 re-decided 2026-12-16 → nfsvers=3, values changed)
   - Do: Control Panel > File Services > SMB/AFP/NFS tab (DSM 6.2) > NFS: **Enable NFS**, enable NFSv4 support. If there is a "Maximum NFS protocol" setting, pick the highest offered (NFSv4.1). Record which versions DSM offers.
-  - Expect: OV-2 answered (highest NFS version). D5: if 4.1 is not offered, the agent changes `nfsvers=4.1` in `apps/csi-driver-nfs/settings/k3s-ste-1/k3s-ste-1-csi-driver-nfs-helm-values.yaml` to `nfsvers=4` (or `3`) before P6.
+  - Expect: OV-2 answered (highest NFS version). D5: if 4.1 is not offered, the agent changes `nfsvers=4.1` in `apps/csi-driver-nfs/settings/k3s-ste-1/k3s-ste-1-csi-driver-nfs-helm-values.yaml` to `nfsvers=4` (or `3`) before P6. Re-decided 2026-12-16: v4.0 idmapping breaks ownership (nobody, chown EINVAL), so `nfsvers=3`.
 
-- [ ] **P2.10 SMART schedule, notifications, config backup** `[user]`
+- [ ] **P2.10 SMART schedule, notifications, config backup** `[user]` (notifications deferred by the owner, 2026-12-15)
   - Do: Storage Manager > HDD/SSD > Test scheduling: quick test weekly, extended monthly. Control Panel > Notification: e-mail on disk/volume events. Control Panel > Update & Restore > Configuration Backup > Back up configuration: keep the `.dss` file off the NAS.
   - Expect: schedules visible; a test notification arrives.
 
-- [ ] **P2.11 GATE Phase 2** `[together]`
-  - Gate: [ ] NAS wiped, DSM 6.2.4 fresh (P2.2) · [ ] disks fit (P2.4) · [ ] RAID 1 ext4 volume (P2.5) · [ ] NFS rule and service on, version known (P2.8, P2.9) · [ ] hardening done (P2.6).
+- [x] **P2.11 GATE Phase 2** `[together]` (done 2026-12-16; P2.10 deferred)
+  - Gate: [x] NAS wiped, DSM 6.2.4 fresh (P2.2) · [x] disks fit (P2.4) · [x] RAID 1 ext4 volume (P2.5; 2.7 TB usable) · [x] NFS rule and service on, version known (P2.8, P2.9) · [x] hardening done (P2.6; done 2026-12-15 with the firewall exception: DSM firewall left disabled by the owner, NFS rule limited to 10.97.10.101).
 
 ---
 
 ## Phase 3: Node on site
 
 - [ ] **P3.1 Connect and boot** `[user]`
-  - Do: place the MacBook on a hard surface with the hinge vents free (lid closed is fine, the lid switch is ignored). Dock in one USB-C port with the cable to a `ste-servers` port, charger in another USB-C port. Connecting the charger powers it on (`AutoBoot=%03`); otherwise press the power button.
+  - Do: place the MacBook on a hard surface with the hinge vents free (lid closed is fine, the lid switch is ignored). Dock in one USB-C port with the cable to a `Server` port, charger in another USB-C port. Connecting the charger powers it on (`AutoBoot=%03`); otherwise press the power button.
   - Expect: after about 1 min the node shows up in UniFi as 10.97.10.101 with the dock's MAC.
   - If not: check the switch port profile first. Then the console: open the lid, log in as `niklas` with the password from P0.11 (USB keyboard), `ip -br link` (adapter must be `lan0`) and `networkctl status lan0`; fix `/etc/netplan/50-k3s-ste-1.yaml` and run `sudo netplan apply`.
 
@@ -476,17 +483,17 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
   - Expect: `k3s-ste-1.ste.949x.net`, `10.97.10.101/24`, default via 10.97.10.1, clock synchronized, both pings answer, no search domain on `lan0`, `github.com` resolves to a public IP (not 10.97.10.200).
   - If the gateway hands out a search domain (`ste.949x.net`) via DHCP or `resolvectl domain` shows one: remove it (UniFi network setting / netplan). See the plan, Network, "No DNS search domain".
 
-- [ ] **P3.3 NFS mount test** `[agent]`
+- [x] **P3.3 NFS mount test** `[agent]` (done 2026-12-16: v3 mount of `/volume1/k8s-csi-driver-nfs/k3s-ste-1` OK, about 57 MB/s write with fsync, about 94 MB/s read, about 9 ms per small-file create, negotiated rsize/wsize 131072)
   - Do:
     ```bash
-    ssh $NODE 'sudo mkdir -p /mnt/nfstest && sudo mount -t nfs -o nfsvers=4.1,hard 10.97.10.3:/volume1/k8s-csi-driver-nfs/k3s-ste-1 /mnt/nfstest && \
+    ssh $NODE 'sudo mkdir -p /mnt/nfstest && sudo mount -t nfs -o nfsvers=3,hard 10.97.10.3:/volume1/k8s-csi-driver-nfs/k3s-ste-1 /mnt/nfstest && \
       sudo dd if=/dev/zero of=/mnt/nfstest/ddtest bs=1M count=1024 oflag=direct status=progress && \
       sudo dd if=/mnt/nfstest/ddtest of=/dev/null bs=1M iflag=direct status=progress && \
       sudo rm /mnt/nfstest/ddtest && sudo umount /mnt/nfstest'
     ```
-    Use the NFS version from P2.9.
+    Use the NFS version from P2.9 (v3, D5).
   - Expect: mount works, write and read rates logged (baseline for S3 throughput).
-  - If `access denied`: NFS rule IP or "mounted subfolders" setting. If `Protocol not supported`: lower `nfsvers`.
+  - If `access denied`: NFS rule IP or "mounted subfolders" setting. If `Protocol not supported`: check `nfsvers`.
 
 - [ ] **P3.4 GATE Phase 3** `[together]`
   - Gate: [ ] node reachable by name from Balzers (P3.2) · [ ] NFS read/write works (P3.3).
@@ -680,8 +687,8 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
   - If MinIO stays stuck after the NAS is back: `kubectl -n aistor-objectstore delete pod s3-pool-0-0`, log it as a follow-up.
 
 - [ ] **P7.9 Tailscale-only access to Steg** `[user]` (D2)
-  - Do: from a laptop on Tailscale only (off-LAN, mobile hotspot, Tailscale accepting subnet routes) run `curl -I https://s3.ste.949x.net:9000/minio/health/live` and `ssh niklas@10.97.10.101`. Optionally repeat with the Balzers clusters stopped to prove independence.
-  - Expect: `HTTP/2 200` (or 200) from the health endpoint and an SSH login. If the route is missing, approve it (P0.7a step 3). Site Magic remains the primary path; this is the independent one.
+  - Do: from a laptop on Tailscale only (off-LAN, mobile hotspot, Tailscale accepting subnet routes) run `curl -I https://s3.ste.949x.net:9000/minio/health/live` and `ssh niklas@10.97.10.101`. Normally this goes through a Balzers Connector (primary) and Site Magic. To prove the failover, stop the Balzers Connectors (or take Balzers offline) and repeat: the k3s-ste-1 Connector must take over (Tailscale needs a short time to fail over).
+  - Expect: `HTTP/2 200` (or 200) from the health endpoint and an SSH login. If the route is missing, approve it (P0.7a step 3). It works either way; the Steg Connector is the independent failover path.
 
 - [ ] **P7.8 GATE Phase 7** `[together]`
   - Gate: [ ] TLS and health OK from Balzers (P7.2) · [ ] RW user works end to end (P7.5) · [ ] UIs reachable (P7.6) · [ ] reboot tests passed (P7.7) · [ ] Tailscale-only access works (P7.9).
@@ -713,10 +720,11 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
        ```bash
        age-keygen -o ~/k3s-ste-1-backup.agekey    # prints "Public key: age1..."
        ```
-       Store the file content in the password manager (item "k3s-ste-1 state backup age key") and in Infisical at `/k3s-ste-1-offline/K3S_STE_1_STATE_BACKUP_AGE_KEY` in the offline project from P0.7b. Then delete the local file. The agent writes the **public** key into the plan's State backup protection table (PR).
+       Store the file content in the password manager (item "k3s-ste-1 state backup age key") and in Infisical at `/k3s-ste-1-offline/K3S_STE_1_STATE_BACKUP_AGE_KEY` in the offline project from P0.7b. Then delete the local file. The agent writes the **public** key into the plan's State backup protection table (PR). Done in P0.7b 2026-12-16: the key is a post-quantum hybrid (`age1pq1...`), so age >= 1.3 is needed on the laptop and on the node; the node gets it from `bootstrap-host.sh` (see P8.2 step 3).
     3. Agent installs the tooling:
        ```bash
-       ssh $NODE 'command -v age >/dev/null || sudo apt-get install -y age; \
+       # age >= 1.3 (PQ recipient) comes from bootstrap-host.sh (P0.14), pinned release in /usr/local/bin; never the apt package (1.2.1).
+       ssh $NODE 'test "$(command -v age)" = /usr/local/bin/age && age --version && \
          curl -fsSLo /tmp/mc https://dl.min.io/client/mc/release/linux-amd64/mc && sudo install -m 0755 /tmp/mc /usr/local/bin/mc && \
          sudo install -m 0755 ~/k3s-ste-1/scripts/k3s-state-backup.sh /usr/local/sbin/k3s-state-backup && \
          sudo install -m 0644 ~/k3s-ste-1/systemd/k3s-state-backup.service ~/k3s-ste-1/systemd/k3s-state-backup.timer /etc/systemd/system/ && \
@@ -774,7 +782,7 @@ Toggle `envoy.enabled: false` in `apps/cilium/settings/k3s-ste-1/k3s-ste-1-ciliu
 
 ### Changing the network layout
 
-Plan [Network](k3s-ste-1.md#network) table first, then every `grep -rn "10.97.10" apps clusters` hit, the netplan file (`clusters/k3s-ste-1/netplan/50-k3s-ste-1.yaml`, installed as `/etc/netplan/50-k3s-ste-1.yaml`), the DSM NFS rule and IP, UniFi, and the Cloudflare records.
+Plan [Network](k3s-ste-1.md#network) table first, then every `grep -rn "10.97.10" apps clusters` hit, the netplan file (`clusters/k3s-ste-1/netplan/50-k3s-ste-1.yaml`, installed as `/etc/netplan/50-k3s-ste-1.yaml`), the DSM NFS rule and IP, UniFi, and the UniFi DNS records.
 
 ### Replacing the USB Ethernet adapter
 
@@ -824,3 +832,24 @@ Format: `- YYYY-MM-DD · <step ID> · <done|partial|decision|deviation|follow-up
 - 2026-12-14 · P0.14 · done · Lid test PASSED (lid closed 2.5 min, no suspend, CPU 47-48 °C); battery 347 cycles, 87.4 % capacity (P0.9, plan Risks). P0.9-P0.12 ticked (done during the install), P0.1-P0.8 stay open (not confirmed).
 - 2026-12-14 · P0.14 · fix · Review fixes in `bootstrap-host.sh`: `lan0-watchdog.sh` fails closed (state not writable or unreadable: log `not rebooting`, exit 0), caps 3 reboots/h and 6/24 h (history pruned to 24 h), capped state logged once per hour (`/run/lan0-watchdog.capped`), stdout only (no double logging), escalation to `systemctl reboot --force` and then `--force --force` when the host is still up 5 min after a requested reboot (`/run/lan0-watchdog.requested`), new overrides `ESCALATE_AFTER`, `CAPPED_FILE`, `REQUESTED_FILE`; no `cmd | grep -q` under pipefail; wait up to 10 min for running apt-daily jobs; timer restarted when its unit file changes. Run `bootstrap-host-7`: 1 change (`wrote /usr/local/sbin/lan0-watchdog.sh`), `bootstrap done`; `bootstrap-host-8`: `changes: 0`. Dry runs (`DRYRUN=1`, `IFACE=doesnotexist`, temp state paths): `REBOOTS_FILE=/proc/lan0-wd-test/reboots` -> `state ... not writable: not rebooting`; empty history -> `would reboot`; 3 in the last hour -> capped, logged once (second run silent); 6 in 24 h -> capped; 5 in 24 h -> `would reboot`; entry older than 24 h pruned; garbage lines ignored; request 400 s old at level 0/1 -> `would run systemctl reboot --force` / `--force --force`; request 10 s old -> silent. Real run on `lan0`: healthy, silent, no `/run` state; timer active. P7.7 step 3 added (dock power cut with MinIO on NFS).
 - 2026-12-14 · D1 · decision · Steg NAS IP changed from 10.97.10.2 to 10.97.10.3 (user decision; 10.97.10.2 is not assigned to anything, its use by other devices is unknown). NAS stays in the server network 10.97.10.0/24. D1 updated; plan, README, runbook and csi-driver-nfs `server:` now use 10.97.10.3.
+- 2026-12-14 · P0.16 · done · D11 decided: the k3s-ste-1 values are on `main` (PR #617, squash-merged 2026-12-14).
+- 2026-12-14 · P0.17 · done · Reset: deleted `cilium_*` interfaces and `lxc*` veths, filtered cilium out of iptables/ip6tables, ran `k3s-uninstall.sh`, removed the leftover `/etc/cni/net.d/05-cilium.conflist` (and the empty `/etc/cni`). Checked: no `cilium_*` interfaces, 0 cilium lines in iptables, ip6tables and nft, `k3s` inactive, `lan0` still UP at 10.96.20.189, SSH fine. `clusters/k3s-ste-1` copied to `~/`; static `50-k3s-ste-1.yaml` installed as `/etc/netplan/50-k3s-ste-1.yaml` (0600), `netplan generate` printed `netplan-ok` (no apply). Generated `10-netplan-lan0.network`: `Address=10.97.10.101/24`, `Gateway=10.97.10.1` (default route), `DNS=10.97.10.1`, `DNS=1.1.1.1`; `.link`: `Driver=r8152 r8153_ecm ax88179_178a`, `Name=lan0`. Hostname `k3s-ste-1`, `/etc/hosts` fine, no `10.96.20` in `/etc`. `lan0-watchdog.timer` left enabled. Node powered off with `systemd-run --on-active=5 systemctl poweroff` (see next line).
+- 2026-12-14 · P0.17 · note · Current position set to P1.1. P0.4-P0.8 (user account steps) are still open and needed before P5; P0.1-P0.3 unconfirmed; P0.18 gate stays open until they are done.
+- 2026-12-15 · P0.8 · done · Node moved to Steg, reachable at 10.97.10.101. UniFi local DNS records created: `*.ste.949x.net` 10.97.10.200, `s3.ste.949x.net` 10.97.10.201, `nas.ste.949x.net` 10.97.10.3, `k3s-ste-1.ste.949x.net` 10.97.10.101. Cloudflare is used only by cert-manager (DNS-01).
+- 2026-12-15 · P1.5 · partial · Node healthy at Steg. Route to Balzers 10.96.0.0/16 failed: ping 10.96.10.1 and s3.bal:9000 timed out, trace stops after 10.97.10.1. User reports Site Magic OK; recheck pending.
+- 2026-12-15 · P2.1/P2.2 · done · NAS DS213+ (10.97.10.3) freshly installed: DSM 6.2.4-25556 Update 9. OV-2 answered.
+- 2026-12-15 · P2.6 · deviation · Network, NTP, hibernation off, power recovery, QuickConnect/UPnP off, new admin, built-in admin disabled and AFP off done. The DSM firewall stays disabled by owner choice; the NFS rule is still limited to host 10.97.10.101, so the export rule plus the network are the only access control. P2.11 hardening gate accepted with this exception.
+- 2026-12-15 · P2.9 · decision · NFS enabled; DSM 6.2.4 offers NFSv4 (4.0) at most, no 4.1. D5 decided: NFSv4.0. `nfsvers=4.1` changed to `nfsvers=4.0` in both StorageClasses of the k3s-ste-1 csi-driver-nfs values. OV-2 answered. D4 unchanged (async off).
+- 2026-12-15 · P2.3 · partial · SMART extended tests running. P2.10 partly deferred: e-mail notifications left disabled by the owner. Current position set to P2.3, then P2.4 and P2.5.
+- 2026-12-15 · P1.4/P1.5 · fix · Cause of the failed Steg to Balzers route: the UniFi zone-based firewall on both consoles, not Site Magic (OSPF routes both ways; Steg shares 10.97.10/20/40/50.0/24, Balzers shares 10.96.0/10/20/30/40/50.0/24). Steg: the Server network is its own isolated zone "Server" and had no Server to Vpn allow. Balzers: only Steg Internal 10.97.20.0/24 was allowed and `block-steg-to-internal` blocks the rest. Created via the UniFi API with user approval: Steg `allow-steg-server-to-bal-s3` (index 10000) and `allow-steg-server-to-bal-icmp` (10001); Balzers `allow-steg-server-to-nas-s3` (10005) and `allow-steg-server-to-nas-icmp` (10006); node IP 10.97.10.101 only, to the Balzers NAS 10.96.10.2 only.
+- 2026-12-16 · P1.5 · done · Verified from the node: `nc 10.96.10.2 9000` ok, `https://s3.bal.949x.net:9000/minio/health/live` 200, ping 10.96.10.2 ok. OV-8 answered. The Steg server network is named `Server` in UniFi (docs said `ste-servers`); renamed in plan and runbook.
+- 2026-12-16 · P2.3/P2.4 · done · SMART extended tests passed on both disks ("all good" per the owner). D12 decided: use both disks. OV-3 answered: SMART passed; disk models and attributes were not recorded.
+- 2026-12-16 · P2.5-P2.8 · done · RAID 1 ext4 `volume1` created by the owner (usable size to be recorded). Share and sub-folder created; NFS rule created, mount path `/volume1/k8s-csi-driver-nfs` as expected. D4 decided: async off. DSM firewall stays disabled by owner choice (P2.6 text updated). Current position set to P3.3 (NFS test mount from the node), then P2.10 (deferred) and the P2.11 gate.
+- 2026-12-16 · P2.9/D5 · decision · Re-decided NFSv3 (was 4.0): v4.0 on DSM 6.2.4 uses name-based idmapping, all files showed as 65534, chown failed with EINVAL, uid 1000 has no DSM user. v3 tested from the node: root chown/chmod, uid 1000 create/mkdir/rename/delete, setgid inherited, flock and POSIX locks via NLM. Both StorageClasses now `nfsvers=3,hard,noatime,nodiratime,rsize=131072,wsize=131072` (server caps at 131072), no `nolock`. OV-2 updated.
+- 2026-12-16 · P2.7 · fix · Synology ACL: uid 1000 got EACCES even with POSIX 2775. Fixed with shared-folder permission "Everyone: Allow Read & Write" (folder, sub-folders, files). `k3s-ste-1` sub-folder created in File Station. Risk added: relies on the NFS rule and on keeping SMB off for this share.
+- 2026-12-16 · P2.5 · done · Volume is RAID 1 ext4 `volume1`, 2.7 TB usable (disks about 3 TB each, not 2 TB). AIStor `size` changed 1800Gi to 2400Gi.
+- 2026-12-16 · P3.3 · done · NFSv3 mount of `/volume1/k8s-csi-driver-nfs/k3s-ste-1` OK from the node: about 57 MB/s write with fsync, about 94 MB/s read, about 9 ms per small-file create, negotiated rsize/wsize 131072.
+- 2026-12-16 · P2.11 · done · Phase 2 gate ticked (P2.10 deferred, notifications). Current position: P0.4-P0.7b, then P3.
+- 2026-12-16 · P0.4-P0.7b · done · User confirmed the account steps (Infisical identity, S3 secrets, AIStor licence, GitHub OAuth app, Tailscale OAuth, offline project); the agent could not verify them (Infisical CLI has no session), verification is P5.3 and the ExternalSecrets sync. Age key pair generated by the user, private key in `k3s-ste-1-offline`; the public recipient is a PQ hybrid (`age1pq1...`) and is recorded in the plan. It needs age >= 1.3: node has Ubuntu's age 1.2.1 (fails: `age-plugin-pq` missing), local laptop has 1.4.0 (encrypt test ok); `bootstrap-host.sh` still installs `age` via apt and must change before P8.2.
+- 2026-12-16 · D2 · correction · Tailscale routing assumption fixed in plan and runbook: omni-local and zendo (Balzers) already advertise 10.97.0.0/16, Tailscale uses one primary router per prefix (oldest-connected), so the Balzers Connectors stay primary (Tailscale to Balzers to Site Magic to Steg) and the k3s-ste-1 Connector is the failover when they are offline. Works either way. OAuth client scopes Devices Core, Auth Keys, Services (write), tag `tag:k8s-operator`; route approved by `autoApprovers` or by hand after P6.
+- 2026-12-16 · P0.14/P8.2 · decision · Age for the PQ backup recipient, option B: keep the `age1pq1...` recipient and run age >= 1.3 on the node from the upstream release instead of Ubuntu's 1.2.1. `bootstrap-host.sh` no longer installs apt `age`; it purges it and installs `age` and `age-keygen` v1.4.0 (latest stable, 2026-12-01, native PQ recipients, no plugin) to `/usr/local/bin`, pinned by `AGE_VERSION` + `AGE_SHA256_AMD64` = `63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd` (linux-amd64 tarball; cross-checked against GitHub's release asset digest only; the Sigsum proof is not verified yet). Renovate: the `github-releases` regex manager now also reads `*.sh` (`VAR=value # renovate:github-releases depName=...`), no automerge for FiloSottile/age, checksum updated by hand. Runbook P8.2 step 3 now only checks `/usr/local/bin/age`. Run `bootstrap-host-9`: 2 changes (`purged apt package age`, `installed age v1.4.0`), plus 6 routine package upgrades (perl, patch, wget), no reboot required, `bootstrap done`; `bootstrap-host-10`: `changes: 0`. On the node: `command -v age` = `/usr/local/bin/age`, `v1.4.0`, also under a systemd unit; `echo test | age -r <plan recipient>` = 1664 bytes, exit 0. `/etc/k3s-state-backup.env` not created (P8). Static checks: `shellcheck` on `bootstrap-host.sh` and `k3s-state-backup.sh` reported no findings (exit 0) and `bash -n` passed on both (run 2026-12-16 after the run above).

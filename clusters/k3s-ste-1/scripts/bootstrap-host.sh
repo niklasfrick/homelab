@@ -23,8 +23,16 @@ admin_key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIveS+0VyQkUC+y/FECgIGPxphMoO+2/K
 fqdn=k3s-ste-1.ste.949x.net
 short=k3s-ste-1
 timezone=Europe/Zurich
-packages=(nfs-common age sqlite3 smartmontools nvme-cli jq curl unattended-upgrades
+packages=(nfs-common sqlite3 smartmontools nvme-cli jq curl unattended-upgrades
   mbpfan lm-sensors upower)
+# age comes from the upstream release, not apt: the state backup recipient is
+# post-quantum (age1pq1..., plan "State backup protection") and needs
+# age >= 1.3; Ubuntu 26.04 ships 1.2.1. Update AGE_SHA256_AMD64 together with
+# AGE_VERSION: Renovate only bumps the version, and a stale checksum makes this
+# script fail. Checksum = SHA-256 of age-<version>-linux-amd64.tar.gz, checked
+# against the GitHub release asset digest.
+AGE_VERSION=v1.4.0 # renovate:github-releases depName=FiloSottile/age
+AGE_SHA256_AMD64=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
 apt_timers=(apt-daily.timer apt-daily-upgrade.timer)
 
 log() { printf '==> %s\n' "$*"; }
@@ -107,6 +115,35 @@ log "apt update, full-upgrade, packages"
 apt-get "${apt_opts[@]}" update
 apt-get "${apt_opts[@]}" -y full-upgrade
 apt-get "${apt_opts[@]}" -y install "${packages[@]}"
+
+# --- age (release binary) -------------------------------------------------------
+log "age $AGE_VERSION from the GitHub release"
+# Remove Ubuntu's age so no older /usr/bin/age can be picked up instead.
+age_status="$(dpkg-query -W -f='${db:Status-Abbrev}' age 2>/dev/null || true)"
+if grep -q '^.i' <<<"$age_status"; then
+  apt-get "${apt_opts[@]}" -y purge age
+  echo "purged apt package age"
+  writes=$((writes + 1))
+fi
+age_have="$(/usr/local/bin/age --version 2>/dev/null || true)"
+if [ "$age_have" != "$AGE_VERSION" ] || [ ! -x /usr/local/bin/age-keygen ]; then
+  # Subshell: its own EXIT trap removes the temp dir; die fails the whole run.
+  (
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    tarball="age-$AGE_VERSION-linux-amd64.tar.gz"
+    curl -fsSL -o "$tmp/$tarball" \
+      "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/$tarball"
+    echo "$AGE_SHA256_AMD64  $tmp/$tarball" | sha256sum -c --quiet - \
+      || die "$tarball: SHA-256 mismatch (expected $AGE_SHA256_AMD64); update AGE_SHA256_AMD64 together with AGE_VERSION"
+    tar -xzf "$tmp/$tarball" -C "$tmp" age/age age/age-keygen
+    install -m 0755 "$tmp/age/age" "$tmp/age/age-keygen" /usr/local/bin/
+  )
+  echo "installed age $AGE_VERSION (was: ${age_have:-none}) to /usr/local/bin"
+  writes=$((writes + 1))
+fi
+[ "$(/usr/local/bin/age --version)" = "$AGE_VERSION" ] || die "/usr/local/bin/age is not $AGE_VERSION"
+[ "$(command -v age)" = /usr/local/bin/age ] || die "age resolves to $(command -v age), not /usr/local/bin/age"
 
 # --- Admin user and SSH ---------------------------------------------------------
 log "admin SSH key and sshd hardening"
@@ -457,8 +494,9 @@ mods="$(lsmod)"
 echo "wifi:     $(grep -c '^brcm' <<<"$mods" || true) brcm* modules loaded"
 echo "mbpfan:   $(systemctl is-active mbpfan.service)"
 echo "upower:   $(systemctl is-active upower.service), $(grep -E '^CriticalPowerAction=' "$conf")"
+echo "age:      $(age --version) at $(command -v age)"
 echo "watchdog: $(systemctl is-active lan0-watchdog.timer), ModemManager $(systemctl is-enabled ModemManager.service 2>/dev/null || true)"
-echo "changes:  $writes config files written (0 on a repeat run)"
+echo "changes:  $writes config files or packages changed (0 on a repeat run)"
 echo "timers:   $(systemctl is-active "${apt_timers[@]}" | tr '\n' ' ')"
 if [ -f /run/reboot-required ]; then
   echo "reboot required (new kernel or libraries)"
