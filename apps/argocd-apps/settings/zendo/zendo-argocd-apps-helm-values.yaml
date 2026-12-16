@@ -106,6 +106,6 @@ apps:
     configHelmChart:
       enabled: true
   velero:
-    targetRevision: 12.2.5 # renovate:helm depName=velero registryUrl=https://vmware-tanzu.github.io/helm-charts/
+    targetRevision: 12.2.6 # renovate:helm depName=velero registryUrl=https://vmware-tanzu.github.io/helm-charts/
     configHelmChart:
       enabled: true
