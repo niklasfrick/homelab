@@ -10,7 +10,7 @@ objectStore:
       volumesPerServer: 1
       # NFS does not enforce the size. Set it to the usable volume size that
       # runbook P2 measures, so `mc admin info` reports something sensible.
-      size: 1800Gi
+      size: 2400Gi
       storageClassName: nfs-csi-retain
       # Pod label for the S3 LoadBalancer Service in the aistor-config chart.
       labels:
