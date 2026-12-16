@@ -4,7 +4,7 @@ Execution layer for the plan [`k3s-ste-1.md`](k3s-ste-1.md). The plan says what 
 
 ## Current position
 
-➡️ **Next: P3 (P3.1, P3.2, gate) and the k3s install (P4). Phase 2 done 2026-12-16 (P2.10 deferred; P3.3 NFS test done, NFSv3). P1.5 passed 2026-12-16 after the Steg/Balzers firewall policies were added (P1.4); P1.7 gate still open for the DHCP range check. P0.1-P0.3 are not confirmed; the account steps P0.4-P0.7b were confirmed by the user 2026-12-16 (unverified until P5.3). P0.9-P0.17 done 2026-12-14; P0.8 (UniFi DNS records) done 2026-12-15. P0.18 (Phase 0 gate) waits on P0.1-P0.3.**
+➡️ **Bring-up complete (2026-12-16). The cluster is operational and there are no open follow-ups. Next: PR for the doc branch, then [Day 2](#day-2). Closed by owner decision 2026-12-16, not performed: P7.1 (UniFi ARP check, Balzers LAN test); P7.5 remainder (lifecycle import, RW throughput); P7.7 (recovery tests); P7.9 (Tailscale failover test); P2.10 (NAS notifications).**
 ⏳ **Waiting (deferred steps that are due later):** none
 
 ---
@@ -66,18 +66,18 @@ ver() { awk -v app="$1" '$1==app":"{f=1;next} f&&/targetRevision:/{print $2; exi
 
 Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a dry run on the Balzers LAN (DHCP). Nothing at Steg is touched.
 
-- [ ] **P0.1 Review the plan** `[together]`
+- [x] **P0.1 Review the plan** `[together]` (owner-confirmed OK 2026-12-16)
   - Do: walk the user through the plan's Decisions table, Risks and Out of scope, one block at a time.
   - Expect: each row accepted or corrected; corrections edited into the plan.
 
-- [ ] **P0.2 DECIDE D1, D3; check OV-10** `[together]` 🔎 OV-10
+- [x] **P0.2 DECIDE D1, D3; check OV-10** `[together]` (owner-confirmed OK 2026-12-16) 🔎 OV-10
   - Do:
     1. D1: decided 2026-12-13 (subnet 10.97.10.0/24, gateway .1, NAS .3, node .101, LB pool .200-.220, Gateway .200, S3 .201; see the [network table](k3s-ste-1.md#network)). Only VLAN and DHCP range remain to confirm on site. If an IP changes: edit the plan table, then every file that repeats it (`grep -rn "10.97.10" apps clusters`).
     2. D3: decided 2026-12-13: admin user `niklas` with the owner's ed25519 key (imported by the installer in P0.11, ensured by `clusters/k3s-ste-1/scripts/bootstrap-host.sh`).
     3. OV-10: user runs `mc admin user info bal <GLOBAL_RW access key>` (alias for `s3.bal.949x.net`) and reads out the attached policy name only. That is the input for D8.
   - Expect: decisions recorded in the plan; `grep -rn "10.97.10" apps clusters` shows consistent values.
 
-- [ ] **P0.3 Review the repo changes** `[together]`
+- [x] **P0.3 Review the repo changes** `[together]` (owner-confirmed OK 2026-12-16)
   - Do: show the diff of branch `feat/k3s-ste-1` against `main`. Re-run the render check:
     ```bash
     for i in omni-local zendo k3s-ste-1; do
@@ -96,11 +96,11 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
   - Expect: cilium-config identical for omni-local and zendo. argocd-apps differs only in the shared `infra` AppProject (`https://helm.min.io/` and the two aistor namespaces added). k3s-ste-1 renders 9 Applications: aistor-objectstore, aistor-operator, argocd, cert-manager, cilium, csi-driver-nfs, external-secrets, gateway-api-crds, tailscale-operator.
   - If not: fix before anything reaches `main`.
 
-- [x] **P0.4 Infisical machine identity** `[user]` (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
+- [x] **P0.4 Infisical machine identity** `[user]` (done 2026-12-16, user-confirmed; verified 2026-12-16 by the agent: ClusterSecretStore `infisical-secret-store` Valid after the credentials were recreated, P5.3)
   - Do (Infisical UI, eu.infisical.com): Organization > Access Control > Identities > Create identity `k3s-ste-1`, auth method Universal Auth. Add it to project `homelab` with a read-only role on env `prod`. Create a client secret. Store client ID and secret in Infisical at `/infisical/K3S_STE_1_INFISICAL_CLIENT_ID` and `/infisical/K3S_STE_1_INFISICAL_CLIENT_SECRET`.
   - Expect: user confirms. Agent sees nothing secret.
 
-- [x] **P0.5 Infisical S3 secrets** `[user]` (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
+- [x] **P0.5 Infisical S3 secrets** `[user]` (done 2026-12-16, user-confirmed; verified 2026-12-16 by the agent: ExternalSecret `aistor-objectstore/aistor-root-config` SecretSynced, P5.4)
   - Do: create folder `/minio-aistor-s3-ste` in project homelab, env prod, with:
 
     | Key | Value |
@@ -113,25 +113,25 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
 
   - Expect: user confirms the five keys exist (the license may still be empty).
 
-- [x] **P0.6 AIStor Free license** `[user]` 🔎 OV-7 (part) (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
+- [x] **P0.6 AIStor Free license** `[user]` 🔎 OV-7 (part) (done 2026-12-16, user-confirmed; verified 2026-12-16 by the agent: ExternalSecret `aistor-operator/minio-license` SecretSynced, operator loaded the license, P5.4)
   - Do: sign up for AIStor Free at https://min.io/pricing (SUBNET account). Download the license file (a JWT). Paste its content into `/minio-aistor-s3-ste/K3S_STE_1_AISTOR_LICENSE`. Note the expiry date shown in SUBNET.
   - Expect: user confirms; expiry date logged.
 
-- [x] **P0.7 GitHub OAuth app for Argo CD** `[user]` (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
+- [x] **P0.7 GitHub OAuth app for Argo CD** `[user]` (done 2026-12-16, user-confirmed; verified 2026-12-16 by the agent: ExternalSecret `argocd/argocd-github-oauth-creds` SecretSynced, P5.4)
   - Do: GitHub > Settings > Developer settings > OAuth Apps > New. Name `Argo CD k3s-ste-1`, homepage `https://argocd.ste.949x.net`, callback `https://argocd.ste.949x.net/api/dex/callback`. Generate a client secret. Store in Infisical `/argocd/K3S_STE_1_GITHUB_OIDC_CLIENT_ID` and `/argocd/K3S_STE_1_GITHUB_OIDC_CLIENT_SECRET`.
   - Expect: user confirms.
 
-- [x] **P0.7a Tailscale OAuth client and route** `[user]` (done 2026-12-16, user-confirmed; not verified by the agent, the Infisical CLI has no session; checked in P5.3 and at the ExternalSecrets sync)
-  - Context: D2 (corrected 2026-12-16): Steg advertises 10.97.0.0/16 from its own `tailscale-operator` (Connector `k3s-ste-1-local-networks-subnet-router`). omni-local and zendo already advertise the same prefix, and Tailscale keeps one primary router per prefix (the oldest-connected one), so the Balzers Connectors stay primary (Tailscale to Balzers to Site Magic to Steg) and the k3s-ste-1 Connector is the failover when the Balzers routers are offline. It works either way. The UniFi Site Magic mesh stays the site-to-site path.
+- [x] **P0.7a Tailscale OAuth client and route** `[user]` (done 2026-12-16, user-confirmed; verified 2026-12-16 by the agent: ExternalSecret `tailscale-operator/operator-oauth-externalsecret` SecretSynced, Connector created, P5.4)
+  - Context: D2 (corrected 2026-12-16): Steg advertises 10.97.0.0/16 from its own `tailscale-operator` (Connector `k3s-ste-1-local-networks-subnet-router`). omni-local and zendo advertise the same prefix in their values files, but the P7 check showed the k3s-ste-1 Connector is the primary router for it (omni-local's primary routes are only 10.96.10/30/210/211.0/24, zendo has none; most likely 10.97.0.0/16 was never approved for the Balzers Connectors). Traffic goes laptop to Tailscale to k3s-ste-1 directly. Tailscale keeps one primary router per prefix; the Balzers routers would be failover only if the owner approves the prefix for them (optional, undecided). The UniFi Site Magic mesh stays the site-to-site path.
   - Do (user):
     1. Tailscale admin console > Settings > OAuth clients: create a client for k3s-ste-1 with scopes **Devices Core**, **Auth Keys** and **Services** (all write) and tag `tag:k8s-operator` (same as the existing clusters' operator clients; compare ACL `tagOwners`).
     2. Store client ID and secret in Infisical (project `homelab`, env `prod`) at `/tailscale/K3S_STE_1_TS_OPERATOR_CLIENT_ID` and `/tailscale/K3S_STE_1_TS_OPERATOR_CLIENT_SECRET`.
-    3. Route approval: either `autoApprovers` in the tailnet policy beforehand, `"routes": {"10.97.0.0/16": ["tag:k8s"]}`, or approve by hand after P6 (Machines > `k3s-ste-1-local-networks-subnet-router` > Edit route settings). The prefix is already advertised and approved for the Balzers Connectors, so this one may show as a second (standby) router for the same route.
+    3. Route approval: either `autoApprovers` in the tailnet policy beforehand, `"routes": {"10.97.0.0/16": ["tag:k8s"]}`, or approve by hand after P6 (Machines > `k3s-ste-1-local-networks-subnet-router` > Edit route settings). Observed 2026-12-16: this Connector is the primary router for 10.97.0.0/16.
   - Expect: user confirms. Agent sees nothing secret. Do not merge branch `feat/tailscale-route-steg`.
 
 - [x] **P0.7b Infisical offline project for the age key** `[user]` (done 2026-12-16)
   - Context: accepted 2026-12-13. The cluster identities read all of `homelab`/`prod`, so the backup age private key must live elsewhere.
-  - Do (user): create a separate Infisical project (or environment) that no machine identity can read, with folder `/k3s-ste-1-offline`. The key itself is stored there in P8.2.
+  - Do (user): create a separate Infisical project (or environment) that no machine identity can read, with the key stored in env `prod`, folder `/` (key `K3S_STE_1_STATE_BACKUP_AGE_KEY`, written in P8.2).
   - Expect: user confirms the project exists and no machine identity has access.
   - Result 2026-12-16: project `k3s-ste-1-offline` exists. The user already generated the age key pair; the private key is stored there as `K3S_STE_1_STATE_BACKUP_AGE_KEY` (the agent never reads it). The recipient is a **post-quantum hybrid** (`age1pq1...`, ML-KEM), recorded in the plan's [State backup protection](k3s-ste-1.md#state-backup-protection) table. It needs **age >= 1.3** (encrypt on the node and decrypt on the laptop): Ubuntu 26.04 ships age 1.2.1, which fails with `pq plugin: couldn't start plugin: exec: "age-plugin-pq"`. Resolved 2026-12-16 (decision B, keep the PQ recipient): `bootstrap-host.sh` purges the apt `age` and installs the pinned GitHub release (`AGE_VERSION`, v1.4.0, SHA-256-checked) to `/usr/local/bin`.
 
@@ -342,14 +342,14 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
   - If `ROLLED-BACK`: the DHCP file is back in place; fix the repo file and repeat. Do not power off with a broken netplan.
   - Rollback later (back to DHCP, e.g. the Steg IPs change): `sudo install -m 0600 ~/k3s-ste-1/netplan/50-k3s-ste-1-dhcp.yaml /etc/netplan/50-k3s-ste-1.yaml && sudo netplan generate` before shutdown; without network, do the same on the console and add `sudo netplan apply`.
 
-- [ ] **P0.18 GATE Phase 0** `[together]`
+- [x] **P0.18 GATE Phase 0** `[together]` (owner-confirmed 2026-12-16)
   - Gate:
-    - [ ] D1, D2, D3 decided; repo changes reviewed and on `main` (P0.2, P0.3, P0.16)
-    - [ ] Infisical identity, S3 keys, license, Argo OAuth secrets, Tailscale OAuth keys, offline project exist (P0.4-P0.7b)
-    - [ ] DNS records resolve (P0.8)
-    - [ ] macOS prepared, `AutoBoot=%03` (P0.9); Ubuntu installed and bootstrapped, `lan0` stable (P0.11-P0.14)
-    - [ ] Dry run passed: node Ready, Cilium and envoy healthy on `lan0` (P0.15)
-    - [ ] MacBook powered off with the static netplan (P0.17)
+    - [x] D1, D2, D3 decided; repo changes reviewed and on `main` (P0.2, P0.3, P0.16)
+    - [x] Infisical identity, S3 keys, license, Argo OAuth secrets, Tailscale OAuth keys, offline project exist (P0.4-P0.7b)
+    - [x] DNS records resolve (P0.8)
+    - [x] macOS prepared, `AutoBoot=%03` (P0.9); Ubuntu installed and bootstrapped, `lan0` stable (P0.11-P0.14)
+    - [x] Dry run passed: node Ready, Cilium and envoy healthy on `lan0` (P0.15)
+    - [x] MacBook powered off with the static netplan (P0.17)
   - Pack: MacBook, its USB-C charger (87 W) and cable, the USB-C Ethernet dock (a spare dock works if its driver is `r8152`, `r8153_ecm` or `ax88179_178a`, the netplan `driver:` list), a network cable, a USB keyboard and USB-C hub (console), optionally the installer stick.
 
 ---
@@ -358,19 +358,19 @@ Plan: [Decisions](k3s-ste-1.md#decisions). Repo, accounts, MacBook install and a
 
 Plan: [Network](k3s-ste-1.md#network). UniFi only.
 
-- [ ] **P1.1 Server network** `[user]`
+- [x] **P1.1 Server network** `[user]` (done by the owner 2026-12-15)
   - Do: UniFi Network (Steg site) > Settings > Networks > New: name `Server`, gateway/subnet `10.97.10.1/24`, VLAN per D1, DHCP server on, range per D1 (default `10.97.10.21-10.97.10.99`), DNS: gateway.
   - Expect: network exists; the DHCP range excludes .1-.20, .100-.120 and .200-.220.
 
-- [ ] **P1.2 Switch ports** `[user]`
+- [x] **P1.2 Switch ports** `[user]` (done by the owner 2026-12-15)
   - Do: put the ports for the node and the NAS on `Server` (native/untagged).
   - Expect: a laptop on that port gets an address from the range.
 
-- [ ] **P1.3 Fixed IPs** `[user]`
+- [x] **P1.3 Fixed IPs** `[user]` (done by the owner 2026-12-15)
   - Do: fixed IP 10.97.10.3 for the NAS (by MAC, once it is connected in P2) and 10.97.10.101 for the node by the dock's MAC (read it from `ip -br link show lan0` on the node; it changes with the dock) (the node is static anyway; the reservation stops DHCP from handing out .101).
   - Expect: both visible under Client Devices once connected.
 
-- [ ] **P1.4 Site Magic and firewall** `[user]`
+- [x] **P1.4 Site Magic and firewall** `[user]` (done 2026-12-15: Site Magic up, four zone-firewall policies created via the UniFi API)
   - Do: UniFi Site Manager > Site Magic: both sites connected and `Server` (10.97.10.0/24) included in the routed networks. The UniFi zone-based firewall puts the Server network in its own zone "Server" with isolation on, so Site Magic alone is not enough: traffic needs explicit policies on both consoles. Created via the UniFi API on 2026-12-15 (user approved), deliberately only for the node IP and only to the Balzers NAS:
     - Steg: `allow-steg-server-to-bal-s3` (Server 10.97.10.101 to Vpn group host-bal-nas 10.96.10.2, TCP 9000, index 10000) and `allow-steg-server-to-bal-icmp` (ICMP, index 10001).
     - Balzers: `allow-steg-server-to-nas-s3` (Vpn 10.97.10.101 to Server group host-nas 10.96.10.2, TCP 9000, index 10005) and `allow-steg-server-to-nas-icmp` (ICMP, index 10006). Balzers previously allowed only Steg Internal 10.97.20.0/24 sources, and `block-steg-to-internal` (Vpn to Internal, net-steg 10.97.0.0/16) blocks the rest.
@@ -384,11 +384,11 @@ Plan: [Network](k3s-ste-1.md#network). UniFi only.
   - Expect: replies both ways; the traceroute goes through the Site Magic tunnel, not the internet.
   - If not: check that the Site Magic network list includes both subnets and the firewall rules; nothing later works without this.
 
-- [ ] **P1.6 Tailscale route (D2, decided)** `[agent]`
-  - Context: decided 2026-12-13: k3s-ste-1 advertises 10.97.0.0/16 from its own Tailscale Connector (P0.7a, verified in P7.9) as the **failover** route: omni-local and zendo already advertise the same prefix and stay primary (oldest-connected router wins), so normal traffic goes Tailscale to Balzers to Site Magic to Steg. Corrected 2026-12-16 (earlier text assumed Steg primary). Branch `feat/tailscale-route-steg` is not merged. Nothing to do here.
+- [x] **P1.6 Tailscale route (D2, decided)** `[agent]` (owner confirmed 2026-12-16: Connector route 10.97.0.0/16 approved)
+  - Context: decided 2026-12-13: k3s-ste-1 advertises 10.97.0.0/16 from its own Tailscale Connector (P0.7a, verified in P7.9) as the **primary** route, observed in P7 (corrected 2026-12-16): omni-local and zendo advertise the same prefix, but it was most likely never approved for them, so traffic goes laptop to Tailscale to k3s-ste-1 directly. Balzers would be failover only if the owner approves the prefix for them (optional). Branch `feat/tailscale-route-steg` is not merged. Nothing to do here.
 
-- [ ] **P1.7 GATE Phase 1** `[together]`
-  - Gate: [ ] `Server` exists with the right DHCP range · [ ] routing works both ways (P1.5).
+- [x] **P1.7 GATE Phase 1** `[together]` (owner-checked OK 2026-12-16: DHCP range on `Server` excludes .200-.220)
+  - Gate: [x] `Server` exists with the right DHCP range · [x] routing works both ways (P1.5).
 
 ---
 
@@ -409,7 +409,7 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
   - Expect: DSM 6.2.4 running, no volume (or the old volume deleted). Record the exact DSM version as OV-2. Expected: no DSM 7 offer for this model.
   - If not: if the Web Assistant offers only "Reinstall" (keeps data), finish it, then delete the pool by hand (step 3).
 
-- [x] **P2.3 SMART extended test** `[user]` 🔎 OV-3 (done 2026-12-16: both extended tests passed, "all good" per the owner; disk models and attributes were not recorded)
+- [x] **P2.3 SMART extended test** `[user]` 🔎 OV-3 (done 2026-12-16: both extended tests passed, "all good" per the owner; both disks are WD Red WD30EFRX, 3 TB CMR; attributes were not recorded)
   - Do: Storage Manager > HDD/SSD > each disk > Health Info > S.M.A.R.T. > **Extended test** (several hours for 3 TB; both can run at once). Afterwards note per disk: model, capacity, power-on hours (9), reallocated sectors (5), pending sectors (197), offline uncorrectable (198), UDMA CRC errors (199), test result.
   - Expect: both tests "Normal"; attributes logged as OV-3.
 
@@ -417,7 +417,7 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
   - Do: compare P2.3 with D12's default threshold (replace on any reallocated/pending/uncorrectable sector or a failed test).
   - Expect: go with both disks, or the user replaces disks (then repeat P2.3 for the new ones).
 
-- [x] **P2.5 Storage pool and volume** `[user]` (done 2026-12-16, RAID 1 ext4 `volume1`, 2.7 TB usable; disks are about 3 TB each)
+- [x] **P2.5 Storage pool and volume** `[user]` (done 2026-12-16, RAID 1 ext4 `volume1`, 2.7 TB usable; both disks WD Red WD30EFRX, 3 TB CMR)
   - Do: Storage Manager > Storage Pool > Create: RAID type **RAID 1** (or SHR, same with two equal disks), both disks, run the disk check (optional, slow). Then Volume > Create on that pool, file system **ext4** (the only option on this model), all space. Name stays `volume1`.
   - Expect: `volume1` healthy, size logged. Agent: usable size 2.7 TB; AIStor `size` set to 2400Gi (done 2026-12-16). If it ever differs, update `size` in `apps/aistor/settings/k3s-ste-1/k3s-ste-1-aistor-objectstore-helm-values.yaml` (cosmetic, NFS does not enforce it) via the normal PR path.
 
@@ -457,23 +457,23 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
   - Do: Control Panel > File Services > SMB/AFP/NFS tab (DSM 6.2) > NFS: **Enable NFS**, enable NFSv4 support. If there is a "Maximum NFS protocol" setting, pick the highest offered (NFSv4.1). Record which versions DSM offers.
   - Expect: OV-2 answered (highest NFS version). D5: if 4.1 is not offered, the agent changes `nfsvers=4.1` in `apps/csi-driver-nfs/settings/k3s-ste-1/k3s-ste-1-csi-driver-nfs-helm-values.yaml` to `nfsvers=4` (or `3`) before P6. Re-decided 2026-12-16: v4.0 idmapping breaks ownership (nobody, chown EINVAL), so `nfsvers=3`.
 
-- [ ] **P2.10 SMART schedule, notifications, config backup** `[user]` (notifications deferred by the owner, 2026-12-15)
+- [~] **P2.10 SMART schedule, notifications, config backup** `[user]` (closed by owner decision 2026-12-16, not performed; notifications were deferred by the owner on 2026-12-15, no test notification was received)
   - Do: Storage Manager > HDD/SSD > Test scheduling: quick test weekly, extended monthly. Control Panel > Notification: e-mail on disk/volume events. Control Panel > Update & Restore > Configuration Backup > Back up configuration: keep the `.dss` file off the NAS.
   - Expect: schedules visible; a test notification arrives.
 
-- [x] **P2.11 GATE Phase 2** `[together]` (done 2026-12-16; P2.10 deferred)
+- [x] **P2.11 GATE Phase 2** `[together]` (done 2026-12-16; P2.10 closed by owner decision, not performed)
   - Gate: [x] NAS wiped, DSM 6.2.4 fresh (P2.2) · [x] disks fit (P2.4) · [x] RAID 1 ext4 volume (P2.5; 2.7 TB usable) · [x] NFS rule and service on, version known (P2.8, P2.9) · [x] hardening done (P2.6; done 2026-12-15 with the firewall exception: DSM firewall left disabled by the owner, NFS rule limited to 10.97.10.101).
 
 ---
 
 ## Phase 3: Node on site
 
-- [ ] **P3.1 Connect and boot** `[user]`
+- [x] **P3.1 Connect and boot** `[user]` (done by the user 2026-12-15, node at Steg since P0.8; checked 2026-12-16: `lan0` UP at 10.97.10.101, MAC 00:50:b6:ab:b2:11, UniFi view not checked by the agent)
   - Do: place the MacBook on a hard surface with the hinge vents free (lid closed is fine, the lid switch is ignored). Dock in one USB-C port with the cable to a `Server` port, charger in another USB-C port. Connecting the charger powers it on (`AutoBoot=%03`); otherwise press the power button.
   - Expect: after about 1 min the node shows up in UniFi as 10.97.10.101 with the dock's MAC.
   - If not: check the switch port profile first. Then the console: open the lid, log in as `niklas` with the password from P0.11 (USB keyboard), `ip -br link` (adapter must be `lan0`) and `networkctl status lan0`; fix `/etc/netplan/50-k3s-ste-1.yaml` and run `sudo netplan apply`.
 
-- [ ] **P3.2 OS check** `[agent]` 🔎 OV-8 (part)
+- [x] **P3.2 OS check** `[agent]` 🔎 OV-8 (part) (done 2026-12-16)
   - Do:
     ```bash
     ssh-keygen -R k3s-ste-1.ste.949x.net; ssh $NODE 'hostname -f; ip -4 -br addr show lan0; ip route | head -2; \
@@ -495,8 +495,8 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
   - Expect: mount works, write and read rates logged (baseline for S3 throughput).
   - If `access denied`: NFS rule IP or "mounted subfolders" setting. If `Protocol not supported`: check `nfsvers`.
 
-- [ ] **P3.4 GATE Phase 3** `[together]`
-  - Gate: [ ] node reachable by name from Balzers (P3.2) · [ ] NFS read/write works (P3.3).
+- [x] **P3.4 GATE Phase 3** `[together]` (done 2026-12-16, user approved proceeding)
+  - Gate: [x] node reachable by name from Balzers (P3.2) · [x] NFS read/write works (P3.3).
 
 ---
 
@@ -504,7 +504,7 @@ Plan: [Storage](k3s-ste-1.md#storage). The NAS may be fully wiped (owner decisio
 
 Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [`clusters/k3s-ste-1/README.md`](../../clusters/k3s-ste-1/README.md) steps 1-2.
 
-- [ ] **P4.1 Install k3s** `[agent]`
+- [x] **P4.1 Install k3s** `[agent]` (done 2026-12-16)
   - Do:
     ```bash
     scp -r clusters/k3s-ste-1 $NODE:~/ && ssh $NODE 'sudo ~/k3s-ste-1/scripts/install-k3s.sh'
@@ -512,7 +512,7 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
   - Expect: every check `ok`, `[INFO] systemd: Starting k3s`, node listed as NotReady.
   - If a check fails: fix it (the script names it) and re-run; the script is idempotent.
 
-- [ ] **P4.2 Kubeconfig** `[agent]`
+- [x] **P4.2 Kubeconfig** `[agent]` (done 2026-12-16)
   - Do:
     ```bash
     ssh $NODE 'sudo cat /etc/rancher/k3s/k3s.yaml' \
@@ -522,7 +522,7 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
     ```
   - Expect: `k3s-ste-1 NotReady control-plane ... v1.36.7+k3s1`, reached through the DNS name over Site Magic (certificate valid thanks to `tls-san`).
 
-- [ ] **P4.3 Gateway API CRDs and Cilium** `[agent]` 🔎 OV-1, OV-9
+- [x] **P4.3 Gateway API CRDs and Cilium** `[agent]` 🔎 OV-1, OV-9 (done 2026-12-16)
   - Do: README step 2, first two commands (gateway-api-crds, cilium), then:
     ```bash
     kubectl -n kube-system rollout status ds/cilium --timeout=10m
@@ -537,7 +537,7 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
   - If `github.com` resolves to 10.97.10.200: a search domain reached the pods (`kubectl run ... -- cat /etc/resolv.conf` shows `search ... ste.949x.net`). Remove it from the node (P3.2) and restart CoreDNS; ESO, Argo CD and cert-manager fail until this is fixed.
   - If envoy fails here but passed in P0.15: same handling as P0.15.
 
-- [ ] **P4.4 Cilium config and L2 check** `[agent]`
+- [x] **P4.4 Cilium config and L2 check** `[agent]` (done 2026-12-16)
   - Do:
     ```bash
     helm upgrade --install cilium-config apps/cilium/helm/cilium-config -n kube-system \
@@ -548,11 +548,11 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
     kubectl -n kube-system get leases | grep l2announce
     curl -sI -H 'Host: test.ste.949x.net' http://10.97.10.200/     # from a Balzers machine
     ```
-  - Expect: pool with 21 IPs; Gateway PROGRAMMED (TLS listener waits for its cert until cert-manager runs in P6); Service EXTERNAL-IP 10.97.10.200; a lease `cilium-l2announce-kube-system-cilium-gateway-internal-gateway` held by `k3s-ste-1`; `curl` returns `301` to https (the redirect route).
+  - Expect: pool with 21 IPs; Gateway PROGRAMMED (TLS listener waits for its cert until cert-manager runs in P6); Service EXTERNAL-IP 10.97.10.200; a lease `cilium-l2announce-kube-system.cilium-gateway-internal-gateway` held by `k3s-ste-1`; `curl` returns `301` to https (the redirect route).
   - If no answer from Balzers: on the node `ip neigh` / UniFi ARP table for .200; check `devices`, the policy `interfaces`, and that .200 is outside the DHCP range.
 
-- [ ] **P4.5 GATE Phase 4** `[together]`
-  - Gate: [ ] node Ready (P4.3) · [ ] Envoy healthy or fallback applied (P4.3) · [ ] L2 IP .200 reachable from Balzers (P4.4).
+- [x] **P4.5 GATE Phase 4** `[together]` (signed off by the owner 2026-12-16)
+  - Gate: [x] node Ready (P4.3) · [x] Envoy healthy or fallback applied (P4.3) · [x] L2 IP .200 reachable from Balzers (P4.4). Checks met 2026-12-16; gate review with the user pending.
 
 ---
 
@@ -560,42 +560,42 @@ Plan: [k3s](k3s-ste-1.md#k3s), [Cilium](k3s-ste-1.md#cilium). Same commands as [
 
 Order as in the other clusters' READMEs: ESO without values, bootstrap secret, ESO with values, Argo CD, argocd-init. Requires P0.16 (values on `main`).
 
-- [ ] **P5.1 ESO without values** `[agent]`
+- [x] **P5.1 ESO without values** `[agent]` (done 2026-12-16, chart 2.15.0)
   - Do: README step 3, first command.
   - Expect: `external-secrets` pods Running; CRDs present (`kubectl get crd | grep external-secrets.io`).
 
-- [ ] **P5.2 Infisical bootstrap secret** `[user]`
+- [x] **P5.2 Infisical bootstrap secret** `[user]` (done 2026-12-16, keys `clientId`, `clientSecret` present and non-empty)
   - Do: run README step 3's `kubectl create secret generic infisical-auth-credentials ...` with `!`, with an Infisical CLI session that can read `/infisical` (same login as `just generate`).
   - Expect: agent sees `kubectl -n external-secrets get secret infisical-auth-credentials` (names only).
 
-- [ ] **P5.3 ESO with values** `[agent]`
+- [x] **P5.3 ESO with values** `[agent]` (done 2026-12-16 on the second try, after the credentials were recreated; first try FAIL, Infisical login 401, see session log)
   - Do: README step 3, last command. Then `kubectl get clustersecretstore infisical-secret-store`.
   - Expect: `READY True`, status `Valid`.
   - If not: wrong identity credentials or project access (P0.4); `kubectl describe clustersecretstore infisical-secret-store`.
 
-- [ ] **P5.4 Argo CD** `[agent]`
+- [x] **P5.4 Argo CD** `[agent]` (done 2026-12-16, chart 10.18.3, Argo CD v3.6.2)
   - Do: README step 4.
   - Expect: `kubectl -n argocd get applications` lists argocd-apps, then the 9 apps. The `cilium` app syncs without restarting the Cilium pods (`kubectl -n kube-system get pods -l k8s-app=cilium` age unchanged).
   - If `argocd-apps` is stuck with "app path does not exist": the values are not on `main` yet (P0.16).
 
-- [ ] **P5.5 GATE Phase 5** `[together]`
-  - Gate: [ ] ClusterSecretStore ready (P5.3) · [ ] Argo CD manages itself and shows all 9 apps (P5.4).
+- [x] **P5.5 GATE Phase 5** `[together]` (signed off by the owner 2026-12-16)
+  - Gate: [x] ClusterSecretStore ready (P5.3) · [x] Argo CD manages itself and shows all 9 apps (P5.4).
 
 ---
 
 ## Phase 6: Apps sync
 
-- [ ] **P6.1 All apps synced** `[agent]`
+- [x] **P6.1 All apps synced** `[agent]` (done 2026-12-16: all 10 Synced/Healthy)
   - Do: `kubectl -n argocd get applications -w` until done (allow 10-15 min).
   - Expect: all Synced/Healthy. `aistor-objectstore` may retry until the operator's CRD exists (by design).
   - If one stays OutOfSync: `kubectl -n argocd get application <app> -o jsonpath='{.status.conditions}'`.
 
-- [ ] **P6.2 Certificates** `[agent]`
+- [x] **P6.2 Certificates** `[agent]` (done 2026-12-16: both READY True)
   - Do: `kubectl get certificate -A`.
   - Expect: `kube-system/ste-949x-net-tls` and `aistor-objectstore/s3-ste-949x-net-tls` READY True (DNS-01 takes 1-3 min).
   - If not: `kubectl get challenges -A`, `kubectl -n cert-manager logs deploy/cert-manager | tail`; check the `cloudflare-api-token` ExternalSecret.
 
-- [ ] **P6.3 AIStor operator and license** `[agent]` 🔎 OV-7
+- [x] **P6.3 AIStor operator and license** `[agent]` 🔎 OV-7 (done 2026-12-16: plan FREE, no expiry)
   - Do:
     ```bash
     kubectl -n aistor-operator get externalsecret minio-license      # SecretSynced
@@ -604,7 +604,7 @@ Order as in the other clusters' READMEs: ESO without values, bootstrap secret, E
     ```
   - Expect: secret synced, operator pods Running, no license errors. Later (P7.3) `mc license info ste` shows the plan and expiry. Record as OV-7.
 
-- [ ] **P6.4 Object store** `[agent]` 🔎 OV-4
+- [x] **P6.4 Object store** `[agent]` 🔎 OV-4 (done 2026-12-16)
   - Do:
     ```bash
     kubectl -n aistor-objectstore get objectstore,pods,pvc,svc
@@ -618,8 +618,8 @@ Order as in the other clusters' READMEs: ESO without values, bootstrap secret, E
   - If the label is missing: set `s3Service.podSelector` to a label the operator puts on the pod. If the console Service is not `s3-console` (name pinned with `objectStore.services.console.name`), its port is not 9443, or the SAN differs: fix the objectstore values or `consoleRoute` in the aistor-config values (PR).
   - If the pod is Pending: `kubectl describe pvc`; NFS rule or `nfsvers` (P2.8, P2.9).
 
-- [ ] **P6.5 GATE Phase 6** `[together]`
-  - Gate: [ ] all Applications Synced/Healthy (P6.1) · [ ] both certs issued (P6.2) · [ ] license accepted (P6.3) · [ ] MinIO pod Running on NFS (P6.4).
+- [x] **P6.5 GATE Phase 6** `[together]` (signed off by the owner 2026-12-16)
+  - Gate: [x] all Applications Synced/Healthy (P6.1) · [x] both certs issued (P6.2) · [x] license accepted (P6.3) · [x] MinIO pod Running on NFS (P6.4).
 
 ---
 
@@ -627,11 +627,11 @@ Order as in the other clusters' READMEs: ESO without values, bootstrap secret, E
 
 Run from a machine at **Balzers** unless noted, to prove the mesh path.
 
-- [ ] **P7.1 L2 IPs from Balzers** `[agent]` 🔎 OV-8
+- [~] **P7.1 L2 IPs from Balzers** `[agent]` 🔎 OV-8 (closed by owner decision 2026-12-16, not performed from the Balzers LAN; ports were open via Tailscale, the UniFi ARP check and the Balzers LAN test were not done)
   - Do: `kubectl -n aistor-objectstore get svc s3-ste` (EXTERNAL-IP 10.97.10.201); `nc -vz 10.97.10.201 9000`; `nc -vz 10.97.10.200 443`; user checks the UniFi ARP/client list shows .200 and .201 with the node's MAC (`ip -br link show lan0`).
   - Expect: both ports open from Balzers. OV-8 answered.
 
-- [ ] **P7.2 TLS on s3.ste.949x.net:9000** `[agent]` 🔎 OV-5
+- [x] **P7.2 TLS on s3.ste.949x.net:9000** `[agent]` 🔎 OV-5 (done 2026-12-16)
   - Do:
     ```bash
     openssl s_client -connect s3.ste.949x.net:9000 -servername s3.ste.949x.net </dev/null 2>/dev/null \
@@ -641,7 +641,7 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
   - Expect: subject `CN=s3.ste.949x.net`, issuer Let's Encrypt, `200`. OV-5 answered.
   - If the operator's cluster-CA cert is served instead: stop and re-plan with the user (candidates: `certificates.disableAutoCert: true` with only the LE cert, and check how the operator then reaches MinIO).
 
-- [ ] **P7.3 `mc` admin alias** `[user]`
+- [x] **P7.3 `mc` admin alias** `[user]` (done 2026-12-16 by the agent: root keys read from the `aistor-root-config` Secret into `MC_HOST_ste`, never printed; AIStor `mc`, see P8.2 step 3)
   - Do (with `!`, values from Infisical):
     ```bash
     mc alias set ste https://s3.ste.949x.net:9000 "<K3S_STE_1_ROOT_USER>" "<K3S_STE_1_ROOT_PASSWORD>" --api S3v4 --path on
@@ -650,15 +650,15 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
     ```
   - Expect: 1 server, 1 drive online, region `ste`; license plan and expiry shown (OV-7, log the date).
 
-- [ ] **P7.4 Read/write user; DECIDE D8** `[together]`
+- [x] **P7.4 Read/write user; DECIDE D8** `[together]` (done 2026-12-16 by the owner; D8: built-in `readwrite`, created manually)
   - Do: user, with `!`:
     ```bash
-    mc admin user add ste "<GLOBAL_RW_ACCESS_KEY>" "<GLOBAL_RW_SECRET_KEY>"
-    mc admin policy attach ste readwrite --user "<GLOBAL_RW_ACCESS_KEY>"   # or the D8 choice
+    mc admin user add ste <GLOBAL_RW_ACCESS_KEY> <GLOBAL_RW_SECRET_KEY>
+    mc admin policy attach ste readwrite --user <GLOBAL_RW_ACCESS_KEY>
     ```
-  - Expect: `mc admin user info ste <access key>` shows the policy. D8 recorded.
+  - Expect: `mc admin user info ste <access key>` shows the policy. D8 recorded. Done with the AIStor `mc` (`https://dl.min.io/aistor/mc/release/<os-arch>/mc`) and session-only `MC_HOST_ste` / `MC_HOST_sterw` env aliases built from `infisical secrets get` (no `~/.mc/config.json`); `mc admin user info` showed `readwrite` enabled.
 
-- [ ] **P7.5 Buckets, objects, lifecycle, throughput** `[together]`
+- [~] **P7.5 Buckets, objects, lifecycle, throughput** `[together]` (remainder closed by owner decision 2026-12-16, not performed: the owner tested `mc mb`, `pipe`, `cat`, `rb --force` as the RW user, all OK; the lifecycle rule import and the 1 GiB throughput test as the RW user were not run. The agent measured with the root user earlier: 500 MB through the LB from the node, 47.5 MB/s up and 75.1 MB/s down)
   - Do: user creates alias `ste-rw` like P7.3 with the RW keys (`--path on`). Then:
     ```bash
     mc mb --region ste ste-rw/k3s-ste-1-smoke-test
@@ -673,12 +673,12 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
     ```
   - Expect: object round-trips, two lifecycle rules listed (`expiry`, `deletemarker`), `identical`, location `ste`. Upload/download rates logged (plan expectation 30-70 MB/s).
 
-- [ ] **P7.6 UIs; DECIDE D10 if needed** `[together]` 🔎 OV-6
+- [x] **P7.6 UIs; DECIDE D10 if needed** `[together]` 🔎 OV-6 (done 2026-12-16; UIs owner-confirmed 2026-12-16, D10 not needed)
   - Do: user opens `https://argocd.ste.949x.net` (login via GitHub) and `https://s3-console.ste.949x.net` (login with the RW or root user). Agent: `kubectl -n aistor-objectstore get backendtlspolicy s3-console -o jsonpath='{.status}'`, `kubectl -n aistor-objectstore get httproute s3-console -o jsonpath='{.status.parents[0].conditions}'`.
   - Expect: both UIs load with the wildcard cert; route and policy Accepted. OV-6 answered.
   - If the Console returns 503 / "upstream connect error": D10: set `s3Service.exposeConsole: true` (Console on `https://s3.ste.949x.net:9443`) and `consoleRoute.enabled: false`, or keep port-forward only. With `exposeConsole`, the user adds TCP 9443 to the P1.4 firewall rule.
 
-- [ ] **P7.7 Resilience** `[together]`
+- [~] **P7.7 Resilience** `[together]` (closed by owner decision 2026-12-16, not performed; not passed. Partial evidence: the dock power cut and `lan0-watchdog` reboot was tested on 2026-12-14 at Balzers, before k3s: reboot after 310 s, `lan0` recovered (P0.14). MinIO on NFS after a NAS restart or forced reboot is untested)
   - Do:
     1. `ssh $NODE sudo reboot`; after 5 min: all Applications Healthy, `mc admin info ste` OK.
     2. User restarts the NAS from DSM. During the restart `mc ls ste-rw` hangs; after it: works again without a pod restart.
@@ -686,18 +686,19 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
   - Expect: all recover on their own. Time to recovery logged; for step 3 the node is back with all Applications Healthy and `mc admin info ste` OK, and the journal shows whether escalation was needed.
   - If MinIO stays stuck after the NAS is back: `kubectl -n aistor-objectstore delete pod s3-pool-0-0`, log it as a follow-up.
 
-- [ ] **P7.9 Tailscale-only access to Steg** `[user]` (D2)
-  - Do: from a laptop on Tailscale only (off-LAN, mobile hotspot, Tailscale accepting subnet routes) run `curl -I https://s3.ste.949x.net:9000/minio/health/live` and `ssh niklas@10.97.10.101`. Normally this goes through a Balzers Connector (primary) and Site Magic. To prove the failover, stop the Balzers Connectors (or take Balzers offline) and repeat: the k3s-ste-1 Connector must take over (Tailscale needs a short time to fail over).
-  - Expect: `HTTP/2 200` (or 200) from the health endpoint and an SSH login. If the route is missing, approve it (P0.7a step 3). It works either way; the Steg Connector is the independent failover path.
+- [~] **P7.9 Tailscale-only access to Steg** `[user]` (D2) (closed by owner decision 2026-12-16, not performed as a separate test; the P7.2 health check and the P4 and P7 checks already ran over Tailscale to the k3s-ste-1 Connector, the failover test was not run)
+  - Do: from a laptop on Tailscale only (off-LAN, mobile hotspot, Tailscale accepting subnet routes) run `curl -I https://s3.ste.949x.net:9000/minio/health/live` and `ssh niklas@10.97.10.101`. This goes through the k3s-ste-1 Connector (primary for 10.97.0.0/16, observed). Failover to the Balzers Connectors is only testable if the owner approves 10.97.0.0/16 for them (optional, undecided); then stop the k3s-ste-1 Connector and repeat.
+  - Expect: `HTTP/2 200` (or 200) from the health endpoint and an SSH login. If the route is missing, approve it (P0.7a step 3).
 
-- [ ] **P7.8 GATE Phase 7** `[together]`
-  - Gate: [ ] TLS and health OK from Balzers (P7.2) · [ ] RW user works end to end (P7.5) · [ ] UIs reachable (P7.6) · [ ] reboot tests passed (P7.7) · [ ] Tailscale-only access works (P7.9).
+- [x] **P7.8 GATE Phase 7** `[together]` (closed by owner decision 2026-12-16; not all checks passed, see below)
+  - Gate: [x] TLS and health OK (P7.2; tested over Tailscale, not from the Balzers LAN) · [~] RW user works end to end (P7.5; `mb`, `pipe`, `cat`, `rb --force` OK; lifecycle import and RW throughput closed by owner decision 2026-12-16, not performed) · [x] UIs reachable (P7.6) · [~] reboot tests (P7.7) closed by owner decision 2026-12-16, not performed · [~] Tailscale-only access (P7.9) and L2 IPs from Balzers (P7.1) closed by owner decision 2026-12-16, not performed.
+  - Accepted risk (owner, 2026-12-16): P7.7 was not run. Recovery of MinIO on NFS after a NAS restart or a forced node reboot is untested, and the dock power cut was only tested on 2026-12-14 before k3s was installed (no `hard` NFS mount involved).
 
 ---
 
 ## Phase 8: Hardening
 
-- [ ] **P8.1 Unattended upgrades; DECIDE D7** `[agent]`
+- [x] **P8.1 Unattended upgrades; DECIDE D7** `[agent]` (done 2026-12-16)
   - Do:
     ```bash
     ssh $NODE 'printf "%s\n" "Unattended-Upgrade::Automatic-Reboot \"true\";" "Unattended-Upgrade::Automatic-Reboot-Time \"04:30\";" \
@@ -705,8 +706,9 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
       systemctl is-enabled unattended-upgrades apt-daily-upgrade.timer'
     ```
   - Expect: `enabled` twice; dry run lists only `-security` origins (Ubuntu default). D7 recorded.
+  - Result 2026-12-16: `52unattended-upgrades-local` written; `enabled` twice; allowed origins are the Ubuntu defaults `o=Ubuntu,a=resolute` (release pocket, frozen after release), `resolute-security`, `UbuntuESMApps resolute-apps-security`, `UbuntuESM resolute-infra-security` (no `-updates`); dry run: no packages pending. D7 = default.
 
-- [ ] **P8.2 k3s state backup; DECIDE D6** `[together]`
+- [x] **P8.2 k3s state backup; DECIDE D6** `[together]` (done 2026-12-16)
   - Do:
     1. User (with `!`, admin alias `bal` on `s3.bal.949x.net`) creates the dedicated bucket and user (plan [State backup protection](k3s-ste-1.md#state-backup-protection)). Keys: `openssl rand -hex 10` / `openssl rand -base64 36 | tr -d '/+=' | head -c 40`, stored in Infisical `/minio-aistor-s3-bal/K3S_STE_1_STATE_BACKUP_ACCESS_KEY` and `K3S_STE_1_STATE_BACKUP_SECRET_KEY`.
        ```bash
@@ -720,35 +722,54 @@ Run from a machine at **Balzers** unless noted, to prove the mesh path.
        ```bash
        age-keygen -o ~/k3s-ste-1-backup.agekey    # prints "Public key: age1..."
        ```
-       Store the file content in the password manager (item "k3s-ste-1 state backup age key") and in Infisical at `/k3s-ste-1-offline/K3S_STE_1_STATE_BACKUP_AGE_KEY` in the offline project from P0.7b. Then delete the local file. The agent writes the **public** key into the plan's State backup protection table (PR). Done in P0.7b 2026-12-16: the key is a post-quantum hybrid (`age1pq1...`), so age >= 1.3 is needed on the laptop and on the node; the node gets it from `bootstrap-host.sh` (see P8.2 step 3).
+       Store the file content in the password manager (item "k3s-ste-1 state backup age key") and in Infisical project `k3s-ste-1-offline` from P0.7b (env `prod`, folder `/`, key `K3S_STE_1_STATE_BACKUP_AGE_KEY`). Then delete the local file. The agent writes the **public** key into the plan's State backup protection table (PR). Done in P0.7b 2026-12-16: the key is a post-quantum hybrid (`age1pq1...`), so age >= 1.3 is needed on the laptop and on the node; the node gets it from `bootstrap-host.sh` (see P8.2 step 3).
     3. Agent installs the tooling:
        ```bash
        # age >= 1.3 (PQ recipient) comes from bootstrap-host.sh (P0.14), pinned release in /usr/local/bin; never the apt package (1.2.1).
+       # mc: the community URL dl.min.io/client/mc/... returns 410 Gone (2026-12-16); use the AIStor mc build.
        ssh $NODE 'test "$(command -v age)" = /usr/local/bin/age && age --version && \
-         curl -fsSLo /tmp/mc https://dl.min.io/client/mc/release/linux-amd64/mc && sudo install -m 0755 /tmp/mc /usr/local/bin/mc && \
+         curl -fsSLo /tmp/mc https://dl.min.io/aistor/mc/release/linux-amd64/mc && \
+         echo "$(curl -fsSL https://dl.min.io/aistor/mc/release/linux-amd64/mc.sha256sum | cut -d" " -f1)  /tmp/mc" | sha256sum -c && sudo install -m 0755 /tmp/mc /usr/local/bin/mc && \
          sudo install -m 0755 ~/k3s-ste-1/scripts/k3s-state-backup.sh /usr/local/sbin/k3s-state-backup && \
          sudo install -m 0644 ~/k3s-ste-1/systemd/k3s-state-backup.service ~/k3s-ste-1/systemd/k3s-state-backup.timer /etc/systemd/system/ && \
          sudo install -m 0600 /dev/null /etc/k3s-state-backup.env'
        ```
-    4. User fills `/etc/k3s-state-backup.env` (`ssh -t $NODE sudoedit /etc/k3s-state-backup.env`, format in the script header): the dedicated backup user's keys (not `GLOBAL_RW`) and `AGE_RECIPIENT=age1...`.
+    4. User fills `/etc/k3s-state-backup.env` (`ssh -t $NODE sudoedit /etc/k3s-state-backup.env`, format in the script header): the dedicated backup user's keys (not `GLOBAL_RW`) and `AGE_RECIPIENT=age1...`. Since 2026-12-16 the agent pre-fills the non-secret lines (`S3_ALIAS_URL`, `S3_TARGET`, `AGE_RECIPIENT` from the plan), root 0600; the user only appends `S3_ACCESS_KEY=` and `S3_SECRET_KEY=` straight from Infisical (`sudo tee -a`, values never on screen).
     5. Agent: `ssh $NODE 'sudo systemctl daemon-reload && sudo systemctl enable --now k3s-state-backup.timer && sudo systemctl start k3s-state-backup.service && journalctl -u k3s-state-backup -n 5 --no-pager'`
   - Expect: `uploaded k3s-ste-1-state-<stamp>.tar.gz.age`; `mc ls bal/k3s-ste-1-state-backup/k3s-ste-1/` shows it; `systemctl list-timers k3s-state-backup.timer` shows the next run. `mc rm` with the backup user's keys fails (no delete permission).
+  - Result 2026-12-16: D6 = default (`s3.bal`, bucket `k3s-ste-1-state-backup`, dedicated user; steps 1 and 4 done by the owner). Env file has both key lines (`grep -c` = 2), `600 root:root`. Step 5: timer enabled, first run `Result=success`, journal `uploaded k3s-ste-1-state-20261216T093630Z.tar.gz.age to k3s-ste-1-state-backup/k3s-ste-1` (8.4 MiB in 448 ms). Next timer run Thu 2026-12-17 03:17:12 CET. As the backup user (session-only `MC_HOST_backup` from the env file in a root script, temp `MC_CONFIG_DIR`): `mc ls` shows the object, 8.4 MiB STANDARD; `mc stat`: `Content-Type: application/vnd.age`, `Expiration: 2027-02-16 (lifecycle-rule-id: expiry)`; `mc rm`: `Access Denied`, exit 1, object still listed. `mc ilm rule ls` as the backup user: `Access Denied` (the policy has no `GetLifecycleConfiguration`), but the `mc stat` expiration shows the `expiry` rule is active.
 
-- [ ] **P8.3 Backup readability check** `[agent]`
+- [x] **P8.3 Backup readability check** `[agent]` (done 2026-12-16, run by the owner)
   - Do: user downloads the newest `.tar.gz.age` to `/tmp` and decrypts it on the laptop with the offline key (`age -d -i <key file> -o /tmp/k3s-state.tar.gz <file>`, key from the password manager, deleted again afterwards); agent: `tar -tzf /tmp/k3s-state.tar.gz | head` and `mkdir -p /tmp/k3s-restore-test && tar -xzf /tmp/k3s-state.tar.gz -C /tmp/k3s-restore-test server/db/state.db && sqlite3 /tmp/k3s-restore-test/server/db/state.db 'PRAGMA integrity_check'`; delete all test files.
-  - Expect: `server/db/state.db`, `server/token`, `server/tls/...`, `server/cred/...`, `node/password` present; `ok`. `file <download>` shows `age encrypted file`, not gzip.
+  - Prepared 2026-12-16 (owner runs it on the laptop, fish): the backup user may `GetObject`, so it can download. The age key goes from Infisical to `age -i -` on stdin, never to disk; only the encrypted download and the decrypted archive land in a 0700 temp dir, removed at the end. `<HOMELAB_PROJECT_ID>` is the project holding `/minio-aistor-s3-bal`, `<OFFLINE_PROJECT_ID>` is `k3s-ste-1-offline`; the key is in env `prod`, folder `/`.
+    ```fish
+    set -x MC_HOST_bal "https://"(infisical secrets get --projectId=<HOMELAB_PROJECT_ID> --env=prod --path=/minio-aistor-s3-bal K3S_STE_1_STATE_BACKUP_ACCESS_KEY --plain)":"(infisical secrets get --projectId=<HOMELAB_PROJECT_ID> --env=prod --path=/minio-aistor-s3-bal K3S_STE_1_STATE_BACKUP_SECRET_KEY --plain)"@s3.bal.949x.net:9000"
+    set d (mktemp -d)
+    set obj (mc ls --json bal/k3s-ste-1-state-backup/k3s-ste-1/ | jq -r .key | sort | tail -1)
+    mc cp bal/k3s-ste-1-state-backup/k3s-ste-1/$obj $d/
+    head -1 $d/$obj
+    infisical secrets get --projectId=<OFFLINE_PROJECT_ID> --env=prod --path=/ K3S_STE_1_STATE_BACKUP_AGE_KEY --plain | age -d -i - -o $d/k3s-state.tar.gz $d/$obj
+    tar -tzf $d/k3s-state.tar.gz
+    mkdir $d/restore; and tar -xzf $d/k3s-state.tar.gz -C $d/restore server/db/state.db
+    sqlite3 $d/restore/server/db/state.db 'PRAGMA integrity_check'
+    rm -rf $d; set -e MC_HOST_bal d obj
+    ```
+  - Expect: `server/db/state.db`, `server/token`, `server/tls/...`, `server/cred/...`, `node/password` present; `ok`. `head -1 <download>` prints `age-encryption.org/v1`, not gzip (macOS `file` only says `data`).
+  - Result 2026-12-16: the owner restored the latest backup on the Mac: downloaded the object with the backup user's keys, decrypted it with the offline PQ age key piped from Infisical project `k3s-ste-1-offline` via `age -d -i -` (never on disk), `PRAGMA integrity_check` returned `ok`, temp files cleaned up.
 
-- [ ] **P8.4 DECIDE D9: NAS data protection** `[together]`
+- [x] **P8.4 DECIDE D9: NAS data protection** `[together]` (done 2026-12-16: none)
   - Context: no DSM snapshots (ext4). The ste S3 is a secondary target.
   - Options: none (default); MinIO bucket versioning on chosen buckets; Hyper Backup of `k8s-csi-driver-nfs` to a USB disk on the NAS.
   - Expect: decision recorded; if not "none", the setup steps are added here as P8.4a.
+  - Result 2026-12-16: D9 = none. No extra copy of the MinIO data (no bucket versioning, no Hyper Backup): Steg is itself the off-site copy, the originals live at Balzers and on the clients. Revisit if a bucket ever holds data that exists only at Steg, then consider versioning or Object Lock for that bucket (the `readwrite` policy can delete versions).
 
-- [ ] **P8.5 Reminders and docs** `[together]`
-  - Do: calendar reminder 30 days before the AIStor license expiry (P7.3) with the renewal steps (new JWT from SUBNET into `/minio-aistor-s3-ste/K3S_STE_1_AISTOR_LICENSE`; ESO refreshes within 1 h). Fill every OV answer into the plan. Set the plan status to "running".
-  - Expect: reminder exists; no OV left open.
+- [x] **P8.5 Reminders and docs** `[together]` (done 2026-12-16; follow-ups open)
+  - Do: no licence-expiry reminder: the AIStor Free licence has no expiry (OV-7, `mc license info`: Expiry N/A, no `exp` claim). If the licence is ever replaced (new JWT from SUBNET into `/minio-aistor-s3-ste/K3S_STE_1_AISTOR_LICENSE`; ESO refreshes within 1 h), re-check `mc license info ste` for an expiry and add a reminder then. Fill every OV answer into the plan. Set the plan status to "running".
+  - Expect: licence expiry re-checked (none); no OV left open.
+  - Result 2026-12-16: licence expiry none (OV-7); plan status set to "operational (2026-12-16)". No open follow-ups: P7.1, P7.5 remainder, P7.7, P7.9 and P2.10 were closed by owner decision 2026-12-16, not performed. OV-3 answered (WD Red WD30EFRX, 3 TB CMR).
 
-- [ ] **P8.6 GATE Phase 8 (done)** `[together]`
-  - Gate: [ ] unattended upgrades on (P8.1) · [ ] state backup runs and is readable (P8.2, P8.3) · [ ] D9 decided (P8.4) · [ ] plan updated (P8.5).
+- [x] **P8.6 GATE Phase 8 (done)** `[together]` (signed off by the owner 2026-12-16)
+  - Gate: [x] unattended upgrades on (P8.1) · [x] state backup runs and is readable (P8.2, P8.3) · [x] D9 decided (P8.4) · [x] plan updated (P8.5).
 
 ---
 
@@ -853,3 +874,52 @@ Format: `- YYYY-MM-DD · <step ID> · <done|partial|decision|deviation|follow-up
 - 2026-12-16 · P0.4-P0.7b · done · User confirmed the account steps (Infisical identity, S3 secrets, AIStor licence, GitHub OAuth app, Tailscale OAuth, offline project); the agent could not verify them (Infisical CLI has no session), verification is P5.3 and the ExternalSecrets sync. Age key pair generated by the user, private key in `k3s-ste-1-offline`; the public recipient is a PQ hybrid (`age1pq1...`) and is recorded in the plan. It needs age >= 1.3: node has Ubuntu's age 1.2.1 (fails: `age-plugin-pq` missing), local laptop has 1.4.0 (encrypt test ok); `bootstrap-host.sh` still installs `age` via apt and must change before P8.2.
 - 2026-12-16 · D2 · correction · Tailscale routing assumption fixed in plan and runbook: omni-local and zendo (Balzers) already advertise 10.97.0.0/16, Tailscale uses one primary router per prefix (oldest-connected), so the Balzers Connectors stay primary (Tailscale to Balzers to Site Magic to Steg) and the k3s-ste-1 Connector is the failover when they are offline. Works either way. OAuth client scopes Devices Core, Auth Keys, Services (write), tag `tag:k8s-operator`; route approved by `autoApprovers` or by hand after P6.
 - 2026-12-16 · P0.14/P8.2 · decision · Age for the PQ backup recipient, option B: keep the `age1pq1...` recipient and run age >= 1.3 on the node from the upstream release instead of Ubuntu's 1.2.1. `bootstrap-host.sh` no longer installs apt `age`; it purges it and installs `age` and `age-keygen` v1.4.0 (latest stable, 2026-12-01, native PQ recipients, no plugin) to `/usr/local/bin`, pinned by `AGE_VERSION` + `AGE_SHA256_AMD64` = `63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd` (linux-amd64 tarball; cross-checked against GitHub's release asset digest only; the Sigsum proof is not verified yet). Renovate: the `github-releases` regex manager now also reads `*.sh` (`VAR=value # renovate:github-releases depName=...`), no automerge for FiloSottile/age, checksum updated by hand. Runbook P8.2 step 3 now only checks `/usr/local/bin/age`. Run `bootstrap-host-9`: 2 changes (`purged apt package age`, `installed age v1.4.0`), plus 6 routine package upgrades (perl, patch, wget), no reboot required, `bootstrap done`; `bootstrap-host-10`: `changes: 0`. On the node: `command -v age` = `/usr/local/bin/age`, `v1.4.0`, also under a systemd unit; `echo test | age -r <plan recipient>` = 1664 bytes, exit 0. `/etc/k3s-state-backup.env` not created (P8). Static checks: `shellcheck` on `bootstrap-host.sh` and `k3s-state-backup.sh` reported no findings (exit 0) and `bash -n` passed on both (run 2026-12-16 after the run above).
+- 2026-12-16 · P3.1 · done · Physical step done by the user on 2026-12-15 (node moved to Steg, P0.8). Checked from the node: `lan0` UP at 10.97.10.101, MAC 00:50:b6:ab:b2:11 (the dock). UniFi client view not checked by the agent.
+- 2026-12-16 · P3.2 · done · SSH by name `niklas@k3s-ste-1.ste.949x.net` from Balzers (DNS 10.97.10.101; existing host key via `HostKeyAlias=10.96.20.189` instead of `ssh-keygen -R`). `hostname -f` = `k3s-ste-1.ste.949x.net`, `10.97.10.101/24` on `lan0`, default via 10.97.10.1, clock synchronized, ping 10.96.10.2 (about 4 ms) and 10.97.10.3 answer, `resolvectl domain lan0` empty, `github.com` = 20.250.119.67 (public).
+- 2026-12-16 · P3.4 · done · Phase 3 gate ticked (P3.2, P3.3).
+- 2026-12-16 · P4.1 · done · Leftovers before install: no cilium mounts, interfaces or iptables/nft rules, `/etc/cni` gone, `/var/lib/rancher` empty, only `/etc/rancher/node` left (kept). `clusters/k3s-ste-1` copied from `main` (150e085). `install-k3s.sh` over SSH: 8 `ok`, k3s v1.36.7+k3s1, `[INFO] systemd: Starting k3s`. Node registered NotReady with INTERNAL-IP 10.97.10.101 (no `node-ip` needed; `/etc/hosts` 127.0.1.1 did not matter).
+- 2026-12-16 · P4.2 · done · `~/.kube/k3s-ste-1.yaml` (0600) points at `https://k3s-ste-1.ste.949x.net:6443`, context `k3s-ste-1`. Homebrew `kubectl` and `helm` reached the API directly (no SSH tunnel needed this time; the P0.15 Local Network block did not occur); certificate valid for the DNS name.
+- 2026-12-16 · P4.3 · done · Gateway API CRDs: `helm template | kubectl apply --server-side --field-manager=argocd-controller`, 10 CRDs. Then Cilium 1.20.5 (`helm upgrade --install`, rev 1); `cilium` and `cilium-envoy` rolled out, node Ready about 100 s after k3s start. `cilium-dbg status --brief` OK; `KubeProxyReplacement: True [lan0 10.97.10.101 ... (Direct Routing)]`; `Encryption: Wireguard [NodeEncryption: Disabled, cilium_wg0 ...]`; `Routing: Tunnel [vxlan], Host: Legacy`; `Devices: [lan0]`; `EnableL2Announcements: true`; 30/30 controllers healthy. GatewayClass `cilium` Accepted=True (CRDs before Cilium, so no operator restart needed). `/etc/cni/net.d/05-cilium.conflist` only; cgroup2 at `/run/cilium/cgroupv2`. Pod `nslookup github.com` via 10.32.0.10 = 74.161.57.176 (public), pod resolv.conf search only `*.cluster.local`. Pod egress: public IP 80.248.207.156 (Steg WAN), HTTPS to github.com ok. All kube-system pods Running, 0 restarts. OV-1 and OV-9 re-confirmed (plan).
+- 2026-12-16 · P4.4 · done · `cilium-config` rev 1. Pool `internal-lb-ip-pool` 21 IPs (20 available), `l2-announcement-policy`, Gateway `internal-gateway` PROGRAMMED True at 10.97.10.200, Service EXTERNAL-IP 10.97.10.200, lease `cilium-l2announce-kube-system.cilium-gateway-internal-gateway` held by `k3s-ste-1` (runbook text had a hyphen, fixed). From the Balzers Mac: `curl -sI -H 'Host: test.ste.949x.net' http://10.97.10.200/` = `301` to `https://test.ste.949x.net:443/` (`server: envoy`). Ping to .200 gets no reply (not an Expect item). `kubectl top node` 284m CPU, 1032Mi; `lan0` UP, `lan0-watchdog.timer` active, 0 unhealthy/link-down lines.
+- 2026-12-16 · P4.5 · note · Gate checks met (node Ready, envoy 0 restarts, .200 reachable from Balzers). Current position set to P4.5 gate review, then P5.1.
+- 2026-12-16 · P5.1 · done · External Secrets Operator chart 2.15.0 (`helm upgrade --install`, no values) in namespace `external-secrets`: 3 pods Running (controller, cert-controller, webhook), 25 `external-secrets.io` CRDs. `infisical-auth-credentials` not created (P5.2, user). Current position set to P5.2; P4.5 marked checks met, awaiting owner sign-off.
+- 2026-12-16 · P5.2 · done · User created `infisical-auth-credentials` in `external-secrets` (08:16 UTC). Agent check (no values printed): keys `clientId` and `clientSecret` non-empty; client ID has UUID form (36 chars), client secret 64 hex chars, no whitespace, the two differ.
+- 2026-12-16 · P5.3 · fail · `helm upgrade --install external-secrets` 2.15.0 with `global-external-secrets-helm-values.yaml --wait`: pods Running (no restarts), but the release went to rev 2 `failed` after the `--wait` timeout (`ClusterSecretStore//infisical-secret-store not ready`). Store: STATUS `InvalidProviderConfig`, READY False, `unable to create client`. Controller log: `failed to authenticate via universal auth ... POST https://eu.infisical.com/api/v1/auth/universal-auth/login [status-code=401] [message="Invalid credentials"]` (repeats with backoff). The login itself fails, before any project or role check, so the cause is the identity credentials, not project `homelab` membership or role. Likely: client secret revoked, expired or use-capped; client ID and secret from different identities; universal auth not set up on the identity; or a client-secret trusted-IP rule that excludes the Steg WAN. P5.4 not started. Current position set to P5.3 (blocked, user).
+- 2026-12-16 · P5.2 · redo · User fixed the k3s-ste-1 machine identity credentials in Infisical and recreated `infisical-auth-credentials` (08:34 UTC). Agent check (no values printed): keys `clientId` and `clientSecret` non-empty.
+- 2026-12-16 · P5.3 · done · After `kubectl rollout restart deploy/external-secrets` the store turned `Valid`/READY True (`store validated`, 08:35 UTC). `helm upgrade --install external-secrets` 2.15.0 with the values and `--wait`: rev 3 `deployed`. P0.4 verified (the suspect mark is cleared).
+- 2026-12-16 · P5.4 · done · `argo-cd` 10.18.3 (Argo CD v3.6.2) and `argocd-init` installed. The first `argocd-apps` comparison failed because the repo server was not up yet (connection refused on 8081); a refresh fixed it. Within about 5 min all 10 Applications (argocd-apps and the 9 apps) were Synced/Healthy. The Cilium pod was not restarted (same pod, 0 restarts). ExternalSecrets SecretSynced: `argocd/argocd-github-oauth-creds`, `argocd/argocd-github-repo-creds`, `argocd/argocd-github-settings-repo-creds`, `aistor-objectstore/aistor-root-config`, `aistor-operator/minio-license`, `cert-manager/cloudflare-api-token`, `tailscale-operator/operator-oauth-externalsecret`. P0.5-P0.7a verified.
+- 2026-12-16 · P6 pre-check · note · Read-only, not ticked: Certificates `kube-system/ste-949x-net-tls` and `aistor-objectstore/s3-ste-949x-net-tls` READY True (Let's Encrypt, DNS-01). `https://argocd.ste.949x.net` resolves to 10.97.10.200 and returns 200 with a valid `*.ste.949x.net` cert (expires 2027-03-16). PVC `data0-s3-pool-0-0` Bound 2400Gi on `nfs-csi-retain`, PV mount options include `nfsvers=3`. `s3-pool-0-0` 2/2 Running, ObjectStore `Initialized`/green. The pod carries label `s3-endpoint=s3-ste` and the `s3-ste` EndpointSlice lists it. `s3-ste` LB 10.97.10.201, `s3-console` port 9443. Operator: the license and TLS secret were briefly not found during startup (08:40), then cleared; the later "tiers not available with the current license" message is the Free plan limit. Tailscale Connector `ConnectorCreated` (10.97.0.0/16). Current position set to P5.5 gate review.
+- 2026-12-16 · P4.5/P5.5 · done · Gates signed off by the owner. Owner also confirmed: Argo CD GitHub login works and shows all apps; Tailscale Connector `k3s-ste-1-local-networks-subnet-router` route 10.97.0.0/16 approved; `https://s3-console.ste.949x.net` loads.
+- 2026-12-16 · P6.1 · done · All 10 Applications Synced/Healthy; all pods Running, 0 restarts.
+- 2026-12-16 · P6.2 · done · `kube-system/ste-949x-net-tls` and `aistor-objectstore/s3-ste-949x-net-tls` READY True; all 7 ExternalSecrets SecretSynced.
+- 2026-12-16 · P6.3 · done · `minio-license` SecretSynced (copied by the operator to `aistor-objectstore`), operator pods Running. One `No MinIO license found` at 08:40:29 during startup, none after; later "tiers not available with the current license" is the Free plan limit. Licence claims (no token printed): plan FREE, product AIStor, 1 node, 10 TiB cap, issued 2026-12-16 07:30:40 UTC, no `exp` claim. OV-7 answered (plan).
+- 2026-12-16 · P6.4 · done · ObjectStore `s3` Initialized/green; `s3-pool-0-0` 2/2 Running; PVC `data0-s3-pool-0-0` Bound 2400Gi on `nfs-csi-retain` (Retain, `nfsvers=3,hard,noatime,nodiratime,rsize/wsize=131072`), mounted from `10.97.10.3:/volume1/k8s-csi-driver-nfs/k3s-ste-1/aistor-objectstore/data0-s3-pool-0-0/pvc-...`. Pod label `homelab.949x.net/s3-endpoint=s3-ste`, EndpointSlice `s3-ste` lists 10.31.0.145:9000. Service `s3-console` ClusterIP port 9443, `s3-ste` LB 10.97.10.201:9000. Console cert (port-forward, SNI `s3-console.aistor-objectstore.svc.cluster.local`): issuer `k3s-server-ca`, SANs include `s3-console.aistor-objectstore.svc.cluster.local`. OV-4 answered (plan).
+- 2026-12-16 · P6.5 · note · Gate checks met; awaiting owner sign-off.
+- 2026-12-16 · P7.1 · partial · From the laptop (off-LAN, Tailscale; traceroute: 100.74.99.98 = k3s-ste-1 Connector, then 10.97.10.101): `nc` 10.97.10.201:9000 and 10.97.10.200:443 succeeded; DNS `s3.ste` = .201, `argocd.ste`/`s3-console.ste` = .200. L2 leases `cilium-l2announce-aistor-objectstore.s3-ste` and `...internal-gateway` held by `k3s-ste-1`; `lan0` MAC 00:50:b6:ab:b2:11. Not done: a test from the Balzers LAN over Site Magic and the UniFi ARP check (owner). Finding (D2): in the laptop's Tailscale view the k3s-ste-1 Connector is the primary router for 10.97.0.0/16; omni-local's primary routes are only 10.96.10/30/210/211.0/24 and zendo has none, although both values files advertise 10.97.0.0/16. Either the Balzers routes are not approved or the Steg Connector won the primary. Owner to check in the Tailscale admin console.
+- 2026-12-16 · P7.2 · done · `s3.ste.949x.net:9000` serves `CN=s3.ste.949x.net`, issuer Let's Encrypt YR1, notAfter 2027-03-16, SAN `s3.ste.949x.net`; same cert without SNI. `/minio/health/live` 200 and `/minio/health/ready` 200, curl verify 0. Tested over Tailscale (see P7.1). OV-5 answered (plan).
+- 2026-12-16 · P7.3 · done · Run by the agent with the root keys wrapped (read from `aistor-root-config` into `MC_HOST_ste` inside a script, never printed; temp `MC_CONFIG_DIR`, all removed afterwards). The community `mc` download (`dl.min.io/client/mc/...`) returns 410 Gone; used AIStor `mc` RELEASE.2026-09-19T15-24-59Z from `dl.min.io/aistor/mc/release/<os-arch>/mc`, sha256 checked against the published `.sha256sum`. `mc admin info ste`: Online, 1 server, Drives 1/1, 1 pool, 2.7 TiB, server version 2026-09-19T17:05:25Z; site region `ste`. `mc license info ste`: Plan FREE, capacity limit 10 TiB, issued 2026-12-16 07:30:40 GMT, Expiry N/A, 1 node. No users exist yet. OV-7 expiry: none (no renewal reminder date; P8.5 to adjust).
+- 2026-12-16 · P7.5 · note · Not ticked (needs the RW user from P7.4). Agent pre-check with the root alias, bucket `k3s-ste-1-smoke-test-agent` (region `ste`, location `ste`): 50 MiB random object from the laptop over Tailscale, upload 9.1 MB/s (5.5 s), download 5.2 MB/s (9.6 s), sha256 identical (`cmp` identical, multipart ETag `-4`). From the node against `s3.ste.949x.net:9000` (LB .201, TLS, NFS-backed): 500 MB upload 47.5 MB/s, download 75.1 MB/s, `identical`. The laptop numbers are bound by the Tailscale/WAN path, not MinIO. Object and bucket deleted; `mc ls ste` empty; temp `mc`, scripts and files removed on the laptop and the node. Lifecycle rules not tested (P7.5 proper).
+- 2026-12-16 · P7.6 · done · Both UIs owner-confirmed. `https://argocd.ste.949x.net/` and `https://s3-console.ste.949x.net/` return 200 with `CN=*.ste.949x.net` (Let's Encrypt). BackendTLSPolicy `s3-console` Accepted/ResolvedRefs True; HTTPRoute `s3-console` Accepted/ResolvedRefs True. D10 not needed. OV-6 answered (plan).
+- 2026-12-16 · P7 · note · Resources: `kubectl top node` 517m CPU (6 %), 3392Mi (23 %) at rest (1090m right after the throughput test); top pods `s3-pool-0-0` 339m/324Mi, argocd-application-controller 272Mi, cilium 261Mi. `free`: 4.0G used, 11G available; `/` 9.5G of 98G. Package 54 °C, fans 2163/2004 RPM. `lan0-watchdog.timer` active, 0 `unhealthy` lines today, no link-down, USB-disconnect or NFS-server kernel messages in the last hour.
+- 2026-12-16 · P8.2 · fix · Step 3 `mc` URL changed to the AIStor build (`dl.min.io/aistor/mc/release/linux-amd64/mc`) with a sha256 check; the community URL returns 410. P7.3/P7.5 also need the AIStor `mc` on the laptop.
+- 2026-12-16 · P7 · note · Stopped before P7.4 (DECIDE D8, together) and P7.7 (physical, together). Current position set to the P6.5 sign-off, P7.4/P7.5 and P7.7.
+- 2026-12-16 · D8 · decided · The `GLOBAL_RW` user at Steg gets the built-in `readwrite` policy, created manually by the owner. A declarative option exists (AIStor `AdminJob` CR `aistor.min.io/v1alpha1`, ops `admin/user/add` and `admin/policy/attach`; the ObjectStore CRD has no `users` field); the owner rejected it. OV-10 (Balzers' `GLOBAL_RW` policy) was not checked, `readwrite` was chosen directly.
+- 2026-12-16 · P7.4 · done · Owner, with the AIStor `mc` and session-only `MC_HOST_ste` / `MC_HOST_sterw` env aliases built from `infisical secrets get` (no `~/.mc/config.json`): `mc admin user add ste ...`, `mc admin policy attach ste readwrite --user ...`; `mc admin user info` showed `readwrite` enabled.
+- 2026-12-16 · P7.5 · partial · Owner as the RW user: `mc mb`, `pipe`, `cat`, `rb --force` on a test bucket, all OK. Not done: lifecycle rule import and the 1 GiB throughput test as the RW user. Agent earlier with the root user: 500 MB through the LB from the node, 47.5 MB/s up, 75.1 MB/s down.
+- 2026-12-16 · D2 · correction · Second correction of the Tailscale routing text. The P7 check showed that the k3s-ste-1 Connector is the primary router for 10.97.0.0/16 (omni-local's primary routes are only 10.96.10/30/210/211.0/24, zendo has none, although both values files advertise 10.97.0.0/16; most likely the prefix was never approved for the Balzers Connectors). Traffic goes laptop to Tailscale to k3s-ste-1 directly, as originally planned. The Balzers routers would be failover only if the owner approves 10.97.0.0/16 for them (optional, undecided). One primary router per prefix. Plan sections D2, P0.7a, P1.6, P7.9 updated. Current position: P6.5 sign-off, then P7.7 (together), then P7.1 remaining, P7.9, P8.
+- 2026-12-16 · P7.7 · skipped · Owner decision: the resilience tests (node reboot, NAS restart, dock power cut with MinIO on NFS) are not run. Accepted risk, recorded in the Phase 7 gate. Partial evidence only: the dock power cut and `lan0-watchdog` reboot passed on 2026-12-14 at Balzers before k3s (310 s, `lan0` recovered). MinIO on NFS after a NAS restart or forced reboot is untested. Position: P6.5 gate awaits owner sign-off; remaining P7.5 (lifecycle + RW throughput), P7.1, P7.9, P8.
+- 2026-12-16 · P8.1 · done · `52unattended-upgrades-local` (Automatic-Reboot true, 04:30) written; `unattended-upgrades` and `apt-daily-upgrade.timer` enabled; allowed origins: Ubuntu defaults (`resolute`, `resolute-security`, ESM apps/infra security; no `-updates`); dry run: nothing pending. D7 decided as the default (owner go for P8).
+- 2026-12-16 · P8.2 · partial · Step 3 done: `age` v1.4.0 in `/usr/local/bin`; AIStor `mc` RELEASE.2026-09-19T15-24-59Z from `dl.min.io/aistor/mc/release/linux-amd64/mc`, `sha256sum -c` OK, installed to `/usr/local/bin/mc`; node copies of the script and units identical to the repo (sha256); `/usr/local/sbin/k3s-state-backup` 0755, units 0644 in `/etc/systemd/system`, `daemon-reload` done, timer **not enabled** (disabled/inactive). `/etc/k3s-state-backup.env` root:root 0600 pre-filled with `S3_ALIAS_URL=https://s3.bal.949x.net:9000`, `S3_TARGET=k3s-ste-1-state-backup/k3s-ste-1`, `AGE_RECIPIENT` (PQ key from the plan, encrypt test OK); no key lines. Script run without keys stops before any work (`S3_ACCESS_KEY: parameter null or not set`, exit 1). Dry run of the archive step (no upload, temp dir removed): 8.6 MB `age-encryption.org/v1` file with `server/db/state.db`, `server/token`, `server/tls/`, `server/cred/`, `node/password`. `https://s3.bal.949x.net:9000/minio/health/live` 200 from the node, TLS verified. Resume: user step 1 (bucket, lifecycle, policy, user, Infisical) and step 4 (append keys), then agent step 5.
+- 2026-12-16 · P8.5 · deviation · Licence-expiry reminder dropped: the AIStor Free licence has no expiry (OV-7). Step and plan risk row changed to "re-check `mc license info` when the licence is replaced".
+- 2026-12-16 · P8.2 · done · Owner did steps 1 and 4 (bucket with 60-day ILM, policy, user, Infisical keys, key lines appended). Env file: `grep -c` = 2, `600 root:root`. Step 5: `daemon-reload`, timer enabled, first run `Result=success`, `uploaded k3s-ste-1-state-20261216T093630Z.tar.gz.age to k3s-ste-1-state-backup/k3s-ste-1` (8.4 MiB). Next run Thu 2026-12-17 03:17:12 CET. As the backup user (session-only alias in a root script, keys never printed): `mc ls`/`mc stat` show the object (8.4 MiB, `application/vnd.age`, expiration 2027-02-16 by rule `expiry`); `mc rm` = `Access Denied`, object kept; `mc ilm rule ls` = `Access Denied` (not in the policy), rule seen via `mc stat` instead. D6 = default.
+- 2026-12-16 · P8.3 · partial · Prepared the owner's fish commands in P8.3: backup user keys (policy allows `GetObject`) in a session-only `MC_HOST_bal`, age key piped from Infisical into `age -d -i -` (checked locally with age v1.4.0 and a throwaway key: identity from stdin works, nothing on disk). Expect changed: macOS `file` says `data` for an age file, so the check is now `head -1` = `age-encryption.org/v1`. Current position set to P8.3 (owner).
+- 2026-12-16 · P8.3 · done · Owner restored the latest backup on the Mac: downloaded the object with the backup user's keys, decrypted it with the offline PQ age key piped from Infisical project `k3s-ste-1-offline` via `age -d -i -` (never on disk), `PRAGMA integrity_check` returned `ok`, temp files cleaned up. Offline key path corrected everywhere to project `k3s-ste-1-offline`, env `prod`, folder `/`, key `K3S_STE_1_STATE_BACKUP_AGE_KEY`.
+- 2026-12-16 · D9 · decided · None: no extra copy of the MinIO data (no bucket versioning, no Hyper Backup). Steg is itself the off-site copy; originals live at Balzers and on the clients. Revisit if a bucket ever holds data that exists only at Steg (versioning or Object Lock for that bucket; `readwrite` can delete versions). P8.4 ticked.
+- 2026-12-16 · D7 · decided · Unattended upgrades (security only, automatic reboot 04:30) owner-accepted after the "go ahead".
+- 2026-12-16 · P8.6 · note · Phase 8 gate checks met except the listed follow-ups (OV-3, OV-8/P7.1, P7.5, P7.7 skipped, P7.9, P2.10, P6.5 and P1.7 and P0.18 gates); awaiting owner sign-off. Plan status "operational, follow-ups open" (superseded on 2026-12-16 by the owner sign-off below). Next: PR for the doc branch.
+- 2026-12-16 · OV-3 · answered · Both NAS disks are WD Red WD30EFRX (3 TB, CMR); SMART extended tests passed. Plan disk rows updated.
+- 2026-12-16 · P1.7 · done · Owner checked: the DHCP range on network `Server` excludes .200-.220. Gate ticked.
+- 2026-12-16 · P0.18 · done · Owner confirmed P0.1-P0.3 OK; P0.18 gate ticked.
+- 2026-12-16 · P7.1/P7.5/P7.9/P2.10/P7.7 · closed · Closed by owner decision, not performed, not passed: P7.1 (UniFi ARP check, Balzers LAN test); P7.5 remainder (lifecycle import, RW throughput; RW `mb`/`pipe`/`cat`/`rb` done, root-user throughput 47.5 MB/s up and 75.1 MB/s down measured); P7.9 (Tailscale failover test); P2.10 (NAS notifications); P7.7 (recovery tests, accepted risk as recorded). Phase 7 gate updated.
+- 2026-12-16 · P4.5/P5.5/P6.5/P8.6 · done · Owner signed off all four gates.
+- 2026-12-16 · status · done · Bring-up complete, cluster operational, no open follow-ups. Plan status "operational (2026-12-16)". Current position: PR for the doc branch, then Day 2.
