@@ -248,25 +248,28 @@ cilium-config chart (changed for this site, existing clusters render unchanged):
 
 ## S3 conventions
 
-Documented here for consumers. This plan changes no consumer.
+Documented here for consumers. First consumers: Velero on `zendo` and `omni-local`, which use Steg as a second destination next to Balzers (buckets `zendo-velero-offsite` and `omni-local-velero-offsite`). These buckets are created by hand and must exist before that change is merged, because Argo CD syncs it automatically.
 
 | Item | Convention |
 | --- | --- |
 | Endpoint | `https://s3.ste.949x.net:9000` (public CA, no custom CA bundle needed) |
 | Region | `ste` |
 | Addressing | Path-style (`s3ForcePathStyle: true`, `bucket-lookup-type: path`, `force_path_style`). No bucket DNS |
-| Bucket names | `<consumer>-<purpose>`, the same scheme as Balzers. Examples: `k3s-bal-1-velero-offsite`, `k3s-bal-1-etcd-snapshots-ste`, `k3s-ste-1-smoke-test` |
+| Bucket names | `<consumer>-<purpose>`, the same scheme as Balzers. Examples: `zendo-velero-offsite`, `omni-local-velero-offsite`, `k3s-bal-1-etcd-snapshots-ste`, `k3s-ste-1-smoke-test` |
 | Credentials | Infisical `/minio-aistor-s3-ste/GLOBAL_RW_ACCESS_KEY` and `/minio-aistor-s3-ste/GLOBAL_RW_SECRET_KEY` (same key names as `/minio-aistor-s3-bal/`, so a consumer switches by path) |
 | Admin only | `/minio-aistor-s3-ste/K3S_STE_1_ROOT_USER`, `K3S_STE_1_ROOT_PASSWORD`, `K3S_STE_1_AISTOR_LICENSE` |
 | Lifecycle | Per bucket with `mc ilm rule import ste/<bucket> < misc/s3/30d-retention-policy.json` (or `60d-...`), as at Balzers |
 | Bucket creation | By hand with `mc mb` (no IaC for buckets, same as Balzers) |
 
-How a consumer points at it, for example a Velero BackupStorageLocation (compare `apps/velero/settings/zendo/zendo-velero-helm-values.yaml`):
+How a consumer points at it, for example a second Velero BackupStorageLocation (as in `apps/velero/settings/zendo/zendo-velero-helm-values.yaml`):
 
 ```yaml
 - name: minio-aistor-s3-ste
   provider: aws
   bucket: <consumer>-velero-offsite
+  credential:
+    name: velero-s3-ste-keys
+    key: cloud
   config:
     s3Url: https://s3.ste.949x.net:9000
     publicUrl: https://s3.ste.949x.net:9000
@@ -274,7 +277,7 @@ How a consumer points at it, for example a Velero BackupStorageLocation (compare
     s3ForcePathStyle: true
 ```
 
-with an ExternalSecret that reads `/minio-aistor-s3-ste/GLOBAL_RW_ACCESS_KEY` / `GLOBAL_RW_SECRET_KEY`. Loki, Thanos and Tempo take `endpoint: s3.ste.949x.net:9000`, `region: ste`, path-style, `insecure: false`.
+with an ExternalSecret (`velero-s3-ste-keys`) that reads `/minio-aistor-s3-ste/GLOBAL_RW_ACCESS_KEY` / `GLOBAL_RW_SECRET_KEY`. Loki, Thanos and Tempo take `endpoint: s3.ste.949x.net:9000`, `region: ste`, path-style, `insecure: false`.
 
 Throughput expectation: about 30-70 MB/s for large objects. Each byte crosses the node's single USB 1 GbE adapter twice (in from the client, out to the NAS), and the DS213+ writes RAID 1 on ext4 with a 1 GHz PowerPC CPU. Fine for backups and offsite copies; not for hot data.
 
@@ -388,7 +391,7 @@ All are "verify during build". The runbook step tagged OV-n resolves each one; w
 | Item | Note |
 | --- | --- |
 | Replication, mirroring, site replication between `s3.bal` and `s3.ste` | Owner decision: separate target, written directly |
-| Changing consumers to write to `s3.ste` | Documented in [S3 conventions](#s3-conventions), done later per consumer |
+| Changing other consumers to write to `s3.ste` | Velero on `zendo` and `omni-local` does (see [S3 conventions](#s3-conventions)); the others are done later per consumer |
 | Monitoring (Prometheus, Loki, Alloy) on k3s-ste-1 | Later, for example Alloy remote-write to Balzers. Until then: Argo CD health and `mc admin info` |
 | external-dns | Four static records |
 | Velero on k3s-ste-1 | Nothing stateful besides MinIO data (on the NAS) and k3s state (own backup) |
