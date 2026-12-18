@@ -34,3 +34,23 @@ schedules:
     excludedResources:
       - secrets
     includeClusterResources: false
+  # Steg copies of the schedules above. They run after the Balzers runs and after the
+  # Steg node's reboot window (04:30 CH time = 02:30 UTC summer, 03:30 UTC winter).
+  - name: pvc-manifests-ste-monday-0600
+    schedule: "0 4 * * 1" # 06:00 CH summer (UTC+2)
+    ttl: 336h0m0s # 14d
+    storageLocation: minio-aistor-s3-ste
+    snapshotVolumes: true
+    snapshotMoveData: true # offload Ceph CSI snapshots to MinIO
+    excludedResources:
+      - secrets
+    includeClusterResources: false
+  - name: pvc-manifests-ste-tue-sun-0600
+    schedule: "0 4 * * 2-6,0" # 06:00 CH summer (UTC+2); 7-day retention
+    ttl: 168h0m0s
+    storageLocation: minio-aistor-s3-ste
+    snapshotVolumes: true
+    snapshotMoveData: true
+    excludedResources:
+      - secrets
+    includeClusterResources: false

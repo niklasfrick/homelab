@@ -11,5 +11,18 @@ configuration:
         insecureSkipTLSVerify: false
         region: bal
         s3ForcePathStyle: true
+    # Second destination at Steg. The bucket is created by hand and must exist first.
+    - name: minio-aistor-s3-ste
+      provider: aws
+      bucket: zendo-velero-offsite
+      credential:
+        name: velero-s3-ste-keys
+        key: cloud
+      config:
+        s3Url: https://s3.ste.949x.net:9000
+        publicUrl: https://s3.ste.949x.net:9000
+        insecureSkipTLSVerify: false
+        region: ste
+        s3ForcePathStyle: true
   volumeSnapshotLocation:
     - provider: none
