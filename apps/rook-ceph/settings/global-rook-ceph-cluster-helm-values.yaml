@@ -31,16 +31,6 @@ configOverride: |
   bdev_enable_discard = false
   bdev_async_discard = false
   bdev_async_discard_threads = 0
-  [osd.0]
-  bluestore_slow_ops_warn_lifetime = 60
-  bluestore_slow_ops_warn_threshold = 10
-  bdev_stalled_read_warn_lifetime = 60
-  bdev_stalled_read_warn_threshold = 10
-  [osd.1]
-  bluestore_slow_ops_warn_lifetime = 60
-  bluestore_slow_ops_warn_threshold = 10
-  bdev_stalled_read_warn_lifetime = 60
-  bdev_stalled_read_warn_threshold = 10
 
 cephClusterSpec:
   crashCollector:
@@ -57,12 +47,8 @@ cephClusterSpec:
     devices:
       - name: "sda5"
       - name: "nvme0n1p5"
+    # Only w3 and w4 store data since w1/w2 were retired (2026-12).
     nodes:
-      - name: "t3s-zendo-w1"
-      # osd.1 on w2 was recovered on 2026-10-14 after the async-discard allocator bug
-      # (tracker #81213, see configOverride). w2 stays cordoned; scheduleAlways plus the
-      # unschedulable toleration below keep Rook managing osd.1 anyway.
-      - name: "t3s-zendo-w2"
       - name: "t3s-zendo-w3"
       - name: "t3s-zendo-w4"
   # Rook only treats a node as valid if the OSD placement tolerates all its taints, and the
@@ -176,8 +162,13 @@ cephBlockPools:
     # see https://github.com/rook/rook/blob/v1.19.0-beta.0/Documentation/CRDs/Block-Storage/ceph-block-pool-crd.md#spec for available configuration
     spec:
       failureDomain: host
+      # Two storage nodes (w3, w4): 2 copies, one per host. min_size 1 keeps I/O going on a
+      # single surviving copy while one node is down (accepted risk: writes then land on one copy).
+      # Rook sets size first, then applies parameters via `ceph osd pool set` on every reconcile.
       replicated:
-        size: 3
+        size: 2
+      parameters:
+        min_size: "1"
       # Enables collecting RBD per-image IO statistics by enabling dynamic OSD performance counters. Defaults to false.
       # For reference: https://docs.ceph.com/docs/latest/mgr/prometheus/#rbd-io-statistics
       # enableRBDStats: true
@@ -240,13 +231,18 @@ cephFileSystems:
   - name: ceph-filesystem
     # see https://github.com/rook/rook/blob/master/Documentation/CRDs/Shared-Filesystem/ceph-filesystem-crd.md#filesystem-settings for available configuration
     spec:
+      # Same as ceph-blockpool: size 2 / min_size 1 on the two storage nodes.
       metadataPool:
         replicated:
-          size: 3
+          size: 2
+        parameters:
+          min_size: "1"
       dataPools:
         - failureDomain: host
           replicated:
-            size: 3
+            size: 2
+          parameters:
+            min_size: "1"
           # Optional and highly recommended, 'data0' by default, see https://github.com/rook/rook/blob/master/Documentation/CRDs/Shared-Filesystem/ceph-filesystem-crd.md#pools
           name: data0
       metadataServer:
