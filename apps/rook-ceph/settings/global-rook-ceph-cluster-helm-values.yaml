@@ -80,6 +80,21 @@ cephClusterSpec:
         - key: node.kubernetes.io/unschedulable
           operator: Exists
           effect: NoSchedule
+    # Ceph shrinks to two storage workers (w3, w4) since w1/w2 are retired. Rook still needs
+    # 3 mons for quorum, so the third mon runs on a control-plane node (tolerate its taint)
+    # and mons must no longer be scheduled on w1/w2.
+    mon:
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: NotIn
+                  values: ["t3s-zendo-w1", "t3s-zendo-w2"]
   resources:
     mgr:
       limits:
