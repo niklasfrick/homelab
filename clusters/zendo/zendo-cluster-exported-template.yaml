@@ -67,10 +67,8 @@ patches:
 ---
 kind: Workers
 machines:
-  - 3c8e9000-4c61-11f0-a466-bb5d9eae2602
   - 47f1d737-09cd-8a02-effd-48210b6fe79f
   - 4c4c4544-0036-4c10-8042-c8c04f4a5932
-  - 9d5a9180-4ba9-11f0-ae2f-a906eaff7b01
 patches:
   - idOverride: 400-zendo-workers
     inline:
@@ -103,30 +101,6 @@ patches:
                   network: 0.0.0.0/0
               vip:
                 ip: 10.96.10.150
----
-kind: Machine
-name: 3c8e9000-4c61-11f0-a466-bb5d9eae2602
-patches:
-  - idOverride: 400-cm-3c8e9000-4c61-11f0-a466-bb5d9eae2602
-    inline:
-      machine:
-        files:
-          - content: |-
-              [plugins."io.containerd.cri.v1.runtime"]
-                cdi_spec_dirs = ["/var/cdi/static", "/var/cdi/dynamic"]
-            op: create
-            path: /etc/cri/conf.d/20-customization.part
-        network:
-          hostname: t3s-zendo-w2
-          interfaces:
-            - addresses:
-                - 10.96.10.157/24
-              deviceSelector:
-                busPath: 0*
-              dhcp: false
-              routes:
-                - gateway: 10.96.10.1
-                  network: 0.0.0.0/0
 ---
 kind: Machine
 name: 47f1d737-09cd-8a02-effd-48210b6fe79f
@@ -202,30 +176,6 @@ patches:
                   network: 0.0.0.0/0
               vip:
                 ip: 10.96.10.150
----
-kind: Machine
-name: 9d5a9180-4ba9-11f0-ae2f-a906eaff7b01
-patches:
-  - idOverride: 400-cm-9d5a9180-4ba9-11f0-ae2f-a906eaff7b01
-    inline:
-      machine:
-        files:
-          - content: |
-              [plugins."io.containerd.cri.v1.runtime"]
-                cdi_spec_dirs = ["/var/cdi/static", "/var/cdi/dynamic"]
-            op: create
-            path: /etc/cri/conf.d/20-customization.part
-        network:
-          hostname: t3s-zendo-w1
-          interfaces:
-            - addresses:
-                - 10.96.10.156/24
-              deviceSelector:
-                busPath: 0*
-              dhcp: false
-              routes:
-                - gateway: 10.96.10.1
-                  network: 0.0.0.0/0
 ---
 kind: Machine
 name: b2244b80-4cb5-11f0-93e1-18e2d2913000

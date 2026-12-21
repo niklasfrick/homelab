@@ -77,7 +77,7 @@ GitOps-managed Kubernetes homelab built on **Talos Linux**, **Sidero Omni**, and
 | Cluster        | Type                   | Purpose                 | Nodes            |
 | -------------- | ---------------------- | ----------------------- | ---------------- |
 | **omni-local** | Talos (Single Node)    | Omni management cluster | 1 CP             |
-| **zendo**      | Talos (Omni-managed)   | Production workloads    | 3 CP + 4 Workers |
+| **zendo**      | Talos (Omni-managed)   | Production workloads    | 3 CP + 2 Workers |
 | **spark**      | RKE2                   | Edge/experimental       | Variable         |
 | **k3s-ste-1**  | k3s (MacBook Pro 2017) | Steg site: S3 target    | 1 server         |
 

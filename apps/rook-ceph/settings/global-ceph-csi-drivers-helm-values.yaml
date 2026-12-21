@@ -24,7 +24,7 @@ operatorConfig:
       verbosity: 0
       rotation:
         # The chart enables log rotation by default, which makes the plugins log to files on the
-        # host. Keep logging to stdout as before (and spare the worn w1/w2 SSDs).
+        # host. Keep logging to stdout as before (and spare the node SSDs).
         enabled: false
     nodePlugin:
       priorityClassName: system-node-critical

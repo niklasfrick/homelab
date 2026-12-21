@@ -6,7 +6,7 @@
    ```
 1.2 Label worker nodes manually:
 ```bash
-kubectl label node t3s-zendo-w<1-3> node-role.kubernetes.io/worker=worker
+kubectl label node t3s-zendo-w<3-4> node-role.kubernetes.io/worker=worker
 ```
 1. Install Gateway API CRDs
 2. Install Cilim with helm values
