@@ -26,11 +26,15 @@ cephImage:
 # an allocator file that collides with BlueFS extents, and the OSD then never starts again
 # ("Uexpected extent" in init_rm_free, https://tracker.ceph.com/issues/81213, unfixed).
 # This killed osd.0 and osd.1 on 2026-10-13. This file beats the mon config DB, so keep it here.
+# Pool defaults match the two storage nodes (size 2 / min_size 1, as set on all existing pools);
+# the default size 3 raised TOO_FEW_OSDS ("OSD count 2 < osd_pool_default_size 3").
 configOverride: |
   [global]
   bdev_enable_discard = false
   bdev_async_discard = false
   bdev_async_discard_threads = 0
+  osd_pool_default_size = 2
+  osd_pool_default_min_size = 1
 
 cephClusterSpec:
   crashCollector:
@@ -47,7 +51,7 @@ cephClusterSpec:
     devices:
       - name: "sda5"
       - name: "nvme0n1p5"
-    # Only w3 and w4 store data since w1/w2 were retired (2026-12).
+    # Storage nodes (the only workers since 2026-12).
     nodes:
       - name: "t3s-zendo-w3"
       - name: "t3s-zendo-w4"
@@ -66,9 +70,10 @@ cephClusterSpec:
         - key: node.kubernetes.io/unschedulable
           operator: Exists
           effect: NoSchedule
-    # Ceph shrinks to two storage workers (w3, w4) since w1/w2 are retired. Rook still needs
-    # 3 mons for quorum, so the third mon runs on a control-plane node (tolerate its taint)
-    # and mons must no longer be scheduled on w1/w2.
+    # Only two workers (w3, w4) remain, but Rook still needs 3 mons for quorum, so the third
+    # mon runs on a control-plane node (tolerate its taint). The nodeAffinity keeps mons off
+    # the retired w1/w2 while they are still Omni members; drop it once they are deleted
+    # (changing it rolls the mon deployments).
     mon:
       tolerations:
         - key: node-role.kubernetes.io/control-plane
