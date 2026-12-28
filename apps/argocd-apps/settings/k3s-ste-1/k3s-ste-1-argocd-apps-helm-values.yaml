@@ -21,7 +21,7 @@ apps:
     configHelmChart:
       enabled: false
   cert-manager:
-    targetRevision: v1.21.3 # renovate:helm depName=cert-manager registryUrl=https://charts.jetstack.io
+    targetRevision: v1.22.0 # renovate:helm depName=cert-manager registryUrl=https://charts.jetstack.io
     # Adds settings/k3s-ste-1/k3s-ste-1-cert-manager-helm-values.yaml (no ServiceMonitor).
     instanceValues: true
     configHelmChart:
